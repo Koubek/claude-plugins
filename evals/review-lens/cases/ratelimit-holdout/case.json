@@ -1,0 +1,8 @@
+{
+  "id": "ratelimit-holdout",
+  "title": "Tenant rate limiter: gateway calls on behalf of tenants and weighted routes",
+  "split": "holdout",
+  "kind": "defective",
+  "language": "node",
+  "intent": "Gateway calls on behalf of tenants, weighted routes, whole-token accounting\n\nWhy: the new GraphQL gateway batches requests from many tenants and needs to be rate limited per tenant, and search requests are much more expensive than everything else.\n\nChanges\n1. The API gateway can call the limiter on behalf of a tenant. It authenticates with one of the keys in the new optional config field `internalKeys` and names the tenant in the `X-Tenant-Id` header; the request is counted against that tenant. An internal key without `X-Tenant-Id` (health checks, batch jobs) is not rate limited. A tenant id that does not exist in the config answers 403 `unknown_tenant`.\n2. Weighted routes: new optional config field `routeCosts`, e.g. `{ \"/v1/search\": 5 }`. Query strings and trailing slashes are ignored when matching. Routes that are not listed cost 1 token.\n3. Buckets now count whole tokens, so route costs compare exactly and `X-RateLimit-Remaining` no longer needs rounding. Configured `ratePerSec` and `burst` values keep their meaning.\n4. The default `burst` goes down from 20 to 10 (SRE request after the November incident). Tenants with an explicit `burst` are not affected.\n5. A request without an API key now gets 401 `missing_api_key` instead of `invalid_api_key`, so client developers can tell the two cases apart.\n\nExisting config files keep working unchanged; both new fields are optional. Tests cover the gateway path, internal keys, unknown tenants and route costs."
+}

@@ -1,0 +1,25 @@
+{
+  "name": "review-lens",
+  "version": "1.0.0",
+  "description": "Evidence-based code review: independent Claude and Codex reviewers, adversarial and verification passes, executable reproductions on the baseline and candidate revisions, and an offline HTML decision report with feedback export.",
+  "author": {
+    "name": "Jakub Vaňák",
+    "email": "vanak.jakub@gmail.com"
+  },
+  "repository": "https://github.com/Koubek/claude-plugins",
+  "keywords": ["code-review", "claude", "verification", "evidence", "regression", "report"],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Review Lens",
+    "shortDescription": "Evidence-based, cross-model code review",
+    "longDescription": "Pin a change, review it with independent fresh-context reviewers (Codex and/or Claude), verify every finding, reproduce defects on the baseline and the candidate, and hand people a visual report with only the decisions that need them.",
+    "developerName": "Jakub Vaňák",
+    "category": "Developer Tools",
+    "capabilities": ["Instructions", "Scripts"],
+    "defaultPrompt": [
+      "Review this branch against origin/main with Review Lens.",
+      "Review my staged changes with Review Lens before I commit.",
+      "Analyze these Review Lens feedback files and propose improvements."
+    ]
+  }
+}

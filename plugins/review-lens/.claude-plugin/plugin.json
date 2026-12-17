@@ -1,0 +1,10 @@
+{
+  "name": "review-lens",
+  "version": "1.0.0",
+  "description": "Evidence-based code review for uncommitted, staged, committed, branch and PR changes: independent fresh-context Claude and Codex reviewers, adversarial and verification passes, executable reproductions on the baseline and candidate revisions (Node, Python, AL on Business Central), and an offline HTML decision report with feedback export. Works alone or as review-flow's High-tier reviewer.",
+  "author": {
+    "name": "Jakub Vaňák",
+    "email": "vanak.jakub@gmail.com"
+  },
+  "keywords": ["code-review", "codex", "verification", "evidence", "regression", "report"]
+}

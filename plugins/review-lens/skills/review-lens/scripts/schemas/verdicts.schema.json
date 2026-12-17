@@ -1,0 +1,106 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Review Lens verdicts",
+  "type": "object",
+  "properties": {
+    "verdicts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The finding id, e.g. RL-01."
+          },
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "confirmed",
+              "disputed",
+              "unresolved",
+              "pre-existing",
+              "intentional"
+            ]
+          },
+          "confidence": {
+            "type": "string",
+            "enum": [
+              "high",
+              "medium",
+              "low"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "description": "The specific grounds: reachable path or the guard that prevents it, with file:line."
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string"
+                },
+                "line": {
+                  "type": "integer"
+                },
+                "side": {
+                  "type": "string",
+                  "enum": [
+                    "head",
+                    "base"
+                  ]
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "path",
+                "line",
+                "side",
+                "note"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Up to 4 locations that support the verdict."
+          },
+          "suggestedSeverity": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "enum": [
+                  "critical",
+                  "high",
+                  "medium",
+                  "low"
+                ]
+              }
+            ],
+            "description": "A corrected severity when the claimed one is wrong, else null."
+          }
+        },
+        "required": [
+          "id",
+          "verdict",
+          "confidence",
+          "reason",
+          "evidence",
+          "suggestedSeverity"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "verdicts"
+  ],
+  "additionalProperties": false
+}

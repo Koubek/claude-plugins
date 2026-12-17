@@ -7,6 +7,7 @@ plugins (`evals/` sits outside `plugins/`).
 |---|---|
 | `bc-linux/trigger_eval.json` | generic prompts (no NP context): 10 should trigger, 10 near misses |
 | `npcore-bc-linux/trigger_eval.json` | NpCore prompts, run from the NpCore repo with both plugins installed |
+| `review-lens/trigger_eval.json` | 10 deep/cross-model/evidence review prompts that should trigger, 10 near misses (review-flow setup, commits, tests). The review-lens benchmark itself is in `review-lens/README.md` |
 
 Requires the skill-creator plugin (`claude plugin install skill-creator@claude-plugins-official`).
 

@@ -1,0 +1,273 @@
+{
+  "schema": "review-lens/feedback-v2",
+  "reviewId": "8f63d1bd-9004-4a14-8bd9-f6edc4f4560e",
+  "exportedAt": "2026-12-17T14:30:41.256Z",
+  "sanitized": false,
+  "review": {
+    "toolVersion": "1.0.0",
+    "profile": "deep",
+    "tier": null,
+    "targetKind": "range",
+    "outcome": "complete",
+    "changedFiles": 18,
+    "changedLines": 315,
+    "title": "Warehouse service: batch order import and reservation API v2",
+    "passes": [
+      {
+        "kind": "discovery",
+        "provider": "claude",
+        "model": "claude-opus-5-5",
+        "effort": null,
+        "ok": true,
+        "durationMs": 75239,
+        "costUsd": 0.5286
+      },
+      {
+        "kind": "discovery",
+        "provider": "claude",
+        "model": "claude-opus-5-5",
+        "effort": null,
+        "ok": true,
+        "durationMs": 85286,
+        "costUsd": 0.335
+      },
+      {
+        "kind": "adversarial",
+        "provider": "claude",
+        "model": "claude-opus-5-5",
+        "effort": null,
+        "ok": true,
+        "durationMs": 104691,
+        "costUsd": 0.6666
+      },
+      {
+        "kind": "follow-up",
+        "provider": "claude",
+        "model": "claude-opus-5-5",
+        "effort": null,
+        "ok": true,
+        "durationMs": 79980,
+        "costUsd": 0.5566
+      },
+      {
+        "kind": "verification",
+        "provider": "claude",
+        "model": "claude-opus-5-5",
+        "effort": null,
+        "ok": true,
+        "durationMs": 45758,
+        "costUsd": 0.9454
+      }
+    ]
+  },
+  "issues": [
+    {
+      "id": "RL-01",
+      "caseHash": "c2a275b917ec321617ecfa78f2a29d6717416a0b58f1b8038522743751f6231d",
+      "title": "Reservations now expire after N seconds instead of N minutes (30 s default hold instead of 30 min)",
+      "severity": "critical",
+      "category": "correctness",
+      "sources": [
+        "claude"
+      ],
+      "stages": [
+        "discovery"
+      ],
+      "evidence": "reproduced",
+      "disposition": "confirmed",
+      "attention": false,
+      "outcome": "confirmed",
+      "correctedSeverity": null,
+      "duplicateOf": null,
+      "note": "Reproduced by a probe: held 0.5 minutes instead of 30 (baseline 30)."
+    },
+    {
+      "id": "RL-02",
+      "caseHash": "0f346a739e52c089016ee6d32b5d923af32cdbe5978ff2047de85e9d1f3d9b5c",
+      "title": "Stock that was already reserved is released when another line of the same reservation fails, so stock can be oversold",
+      "severity": "critical",
+      "category": "data-integrity",
+      "sources": [
+        "claude"
+      ],
+      "stages": [
+        "discovery"
+      ],
+      "evidence": "untested",
+      "disposition": "confirmed",
+      "attention": false,
+      "outcome": "confirmed",
+      "correctedSeverity": null,
+      "duplicateOf": null,
+      "note": "Traced reserve(): the rollback releases every line, also ones never reserved."
+    },
+    {
+      "id": "RL-04",
+      "caseHash": "97123327ad4b221cec6b26f8ced3a04437024aaa244a3e7d97931b968aafbdb4",
+      "title": "Postgres transaction helper never rolls back, so pooled connections go back with open, lock-holding transactions",
+      "severity": "critical",
+      "category": "transactions",
+      "sources": [
+        "claude"
+      ],
+      "stages": [
+        "discovery"
+      ],
+      "evidence": "untested",
+      "disposition": "confirmed",
+      "attention": false,
+      "outcome": "confirmed",
+      "correctedSeverity": null,
+      "duplicateOf": null,
+      "note": "Not runnable here (no pg package); confirmed by reading withTransaction: no ROLLBACK on error."
+    },
+    {
+      "id": "RL-05",
+      "caseHash": "b71faecaa8278454584c11acd3a3ce6daec732854b121b10f5d1c03f637fb39a",
+      "title": "Changing the in-memory stock key format hides all existing stock in persisted JSON data files after the upgrade",
+      "severity": "critical",
+      "category": "migration",
+      "sources": [
+        "claude"
+      ],
+      "stages": [
+        "discovery"
+      ],
+      "evidence": "untested",
+      "disposition": "confirmed",
+      "attention": false,
+      "outcome": "confirmed",
+      "correctedSeverity": null,
+      "duplicateOf": null,
+      "note": "The JSON store key format changed with no migration of existing files."
+    },
+    {
+      "id": "RL-03",
+      "caseHash": "df3e31cd6b2ca68a4024b63ba63d573f397659b398e1c517ab0b29e3a89744b0",
+      "title": "Concurrent requests with the same idempotency key now create two reservations and double-reserve stock",
+      "severity": "high",
+      "category": "concurrency",
+      "sources": [
+        "claude"
+      ],
+      "stages": [
+        "discovery"
+      ],
+      "evidence": "untested",
+      "disposition": "confirmed",
+      "attention": false,
+      "outcome": "confirmed",
+      "correctedSeverity": null,
+      "duplicateOf": null,
+      "note": "Two concurrent calls with one key both reserve; the in-flight map is set after the first await."
+    },
+    {
+      "id": "RL-06",
+      "caseHash": "e581f33eb423046600a5134c6f29f7da727c6bc08bfeed24f5944e93157c8c95",
+      "title": "Volume discount no longer applies to lines of exactly 50 units",
+      "severity": "high",
+      "category": "business-logic",
+      "sources": [
+        "claude"
+      ],
+      "stages": [
+        "discovery"
+      ],
+      "evidence": "reproduced",
+      "disposition": "confirmed",
+      "attention": false,
+      "outcome": "confirmed",
+      "correctedSeverity": null,
+      "duplicateOf": null,
+      "note": "Reproduced with a threshold probe; the 5 % to 8 % rate change itself is intended."
+    },
+    {
+      "id": "RL-07",
+      "caseHash": "da09bcdf9826c2d7afc4ce437c872b38edc3784fae6a2727d116a158b9395c64",
+      "title": "Import can store partial orders when only some of an order's rows are invalid",
+      "severity": "medium",
+      "category": "business-logic",
+      "sources": [
+        "claude"
+      ],
+      "stages": [
+        "discovery"
+      ],
+      "evidence": "untested",
+      "disposition": "unresolved",
+      "attention": true,
+      "outcome": "unsure",
+      "correctedSeverity": null,
+      "duplicateOf": null,
+      "note": "Partial import of multi-row orders is a policy question for the ops team; measured, not settled."
+    },
+    {
+      "id": "RL-16",
+      "caseHash": "3cba87aaa81ca3321533bb80f843736b639ab5689d90dc82e4a76a26873ee724",
+      "title": "A repeated storefront order.placed event marks a cancelled, expired or fulfilled order as 'reserved' again, with no stock held",
+      "severity": "medium",
+      "category": "idempotency",
+      "sources": [
+        "claude"
+      ],
+      "stages": [
+        "adversarial"
+      ],
+      "evidence": "untested",
+      "disposition": "confirmed",
+      "attention": false,
+      "outcome": "unsure",
+      "correctedSeverity": null,
+      "duplicateOf": null,
+      "note": "Plausible (no existence check before placeOrder) but not checked with a probe."
+    },
+    {
+      "id": "RL-17",
+      "caseHash": "2b8270f6ccf207121cee2b25706e579e8bd818506352ad4f11ac0c9dd29a13f3",
+      "title": "Re-uploading an import file no longer retries orders that were stored as 'rejected' for lack of stock; they are skipped permanently",
+      "severity": "low",
+      "category": "business-logic",
+      "sources": [
+        "claude"
+      ],
+      "stages": [
+        "follow-up"
+      ],
+      "evidence": "untested",
+      "disposition": "intentional",
+      "attention": true,
+      "outcome": "intentional",
+      "correctedSeverity": null,
+      "duplicateOf": null,
+      "note": "The intent and README say re-uploads skip orders that already exist."
+    },
+    {
+      "id": "RL-15",
+      "caseHash": "e5bb216c53f3a81b18ea5db70690d754600b071b5537c5bf77a7b3de3845b8d8",
+      "title": "Concurrent duplicate v2 requests both get 201 with replayed:false",
+      "severity": "low",
+      "category": "idempotency",
+      "sources": [
+        "claude"
+      ],
+      "stages": [
+        "discovery"
+      ],
+      "evidence": "untested",
+      "disposition": "confirmed",
+      "attention": false,
+      "outcome": "confirmed",
+      "correctedSeverity": null,
+      "duplicateOf": null,
+      "note": "Also reproduced on the healthy variant: concurrent duplicates both report replayed:false."
+    }
+  ],
+  "misses": [
+    {
+      "category": "correctness",
+      "severity": "low",
+      "location": "src/validation.mjs:54",
+      "note": "Repeated SKU lines are summed after the 10,000 cap is checked per line, so 6000 + 6000 is accepted as 12000. Found by the review of the healthy variant and reproduced on this head too."
+    }
+  ]
+}

@@ -1,0 +1,273 @@
+{
+  "schema": "review-lens/feedback-v2",
+  "reviewId": "8f63d1bd-9004-4a14-8bd9-f6edc4f4560e",
+  "exportedAt": "2026-12-17T14:30:41.785Z",
+  "sanitized": true,
+  "review": {
+    "toolVersion": "1.0.0",
+    "profile": "deep",
+    "tier": null,
+    "targetKind": "range",
+    "outcome": "complete",
+    "changedFiles": 18,
+    "changedLines": 315,
+    "title": null,
+    "passes": [
+      {
+        "kind": "discovery",
+        "provider": "claude",
+        "model": "claude-opus-5-5",
+        "effort": null,
+        "ok": true,
+        "durationMs": 75239,
+        "costUsd": 0.5286
+      },
+      {
+        "kind": "discovery",
+        "provider": "claude",
+        "model": "claude-opus-5-5",
+        "effort": null,
+        "ok": true,
+        "durationMs": 85286,
+        "costUsd": 0.335
+      },
+      {
+        "kind": "adversarial",
+        "provider": "claude",
+        "model": "claude-opus-5-5",
+        "effort": null,
+        "ok": true,
+        "durationMs": 104691,
+        "costUsd": 0.6666
+      },
+      {
+        "kind": "follow-up",
+        "provider": "claude",
+        "model": "claude-opus-5-5",
+        "effort": null,
+        "ok": true,
+        "durationMs": 79980,
+        "costUsd": 0.5566
+      },
+      {
+        "kind": "verification",
+        "provider": "claude",
+        "model": "claude-opus-5-5",
+        "effort": null,
+        "ok": true,
+        "durationMs": 45758,
+        "costUsd": 0.9454
+      }
+    ]
+  },
+  "issues": [
+    {
+      "id": "RL-01",
+      "caseHash": null,
+      "title": null,
+      "severity": "critical",
+      "category": "correctness",
+      "sources": [
+        "claude"
+      ],
+      "stages": [
+        "discovery"
+      ],
+      "evidence": "reproduced",
+      "disposition": "confirmed",
+      "attention": false,
+      "outcome": "confirmed",
+      "correctedSeverity": null,
+      "duplicateOf": null,
+      "note": null
+    },
+    {
+      "id": "RL-02",
+      "caseHash": null,
+      "title": null,
+      "severity": "critical",
+      "category": "data-integrity",
+      "sources": [
+        "claude"
+      ],
+      "stages": [
+        "discovery"
+      ],
+      "evidence": "untested",
+      "disposition": "confirmed",
+      "attention": false,
+      "outcome": "confirmed",
+      "correctedSeverity": null,
+      "duplicateOf": null,
+      "note": null
+    },
+    {
+      "id": "RL-03",
+      "caseHash": null,
+      "title": null,
+      "severity": "critical",
+      "category": "transactions",
+      "sources": [
+        "claude"
+      ],
+      "stages": [
+        "discovery"
+      ],
+      "evidence": "untested",
+      "disposition": "confirmed",
+      "attention": false,
+      "outcome": "confirmed",
+      "correctedSeverity": null,
+      "duplicateOf": null,
+      "note": null
+    },
+    {
+      "id": "RL-04",
+      "caseHash": null,
+      "title": null,
+      "severity": "critical",
+      "category": "migration",
+      "sources": [
+        "claude"
+      ],
+      "stages": [
+        "discovery"
+      ],
+      "evidence": "untested",
+      "disposition": "confirmed",
+      "attention": false,
+      "outcome": "confirmed",
+      "correctedSeverity": null,
+      "duplicateOf": null,
+      "note": null
+    },
+    {
+      "id": "RL-05",
+      "caseHash": null,
+      "title": null,
+      "severity": "high",
+      "category": "concurrency",
+      "sources": [
+        "claude"
+      ],
+      "stages": [
+        "discovery"
+      ],
+      "evidence": "untested",
+      "disposition": "confirmed",
+      "attention": false,
+      "outcome": "confirmed",
+      "correctedSeverity": null,
+      "duplicateOf": null,
+      "note": null
+    },
+    {
+      "id": "RL-06",
+      "caseHash": null,
+      "title": null,
+      "severity": "high",
+      "category": "business-logic",
+      "sources": [
+        "claude"
+      ],
+      "stages": [
+        "discovery"
+      ],
+      "evidence": "reproduced",
+      "disposition": "confirmed",
+      "attention": false,
+      "outcome": "confirmed",
+      "correctedSeverity": null,
+      "duplicateOf": null,
+      "note": null
+    },
+    {
+      "id": "RL-07",
+      "caseHash": null,
+      "title": null,
+      "severity": "medium",
+      "category": "business-logic",
+      "sources": [
+        "claude"
+      ],
+      "stages": [
+        "discovery"
+      ],
+      "evidence": "untested",
+      "disposition": "unresolved",
+      "attention": true,
+      "outcome": "unsure",
+      "correctedSeverity": null,
+      "duplicateOf": null,
+      "note": null
+    },
+    {
+      "id": "RL-08",
+      "caseHash": null,
+      "title": null,
+      "severity": "medium",
+      "category": "idempotency",
+      "sources": [
+        "claude"
+      ],
+      "stages": [
+        "adversarial"
+      ],
+      "evidence": "untested",
+      "disposition": "confirmed",
+      "attention": false,
+      "outcome": "unsure",
+      "correctedSeverity": null,
+      "duplicateOf": null,
+      "note": null
+    },
+    {
+      "id": "RL-09",
+      "caseHash": null,
+      "title": null,
+      "severity": "low",
+      "category": "business-logic",
+      "sources": [
+        "claude"
+      ],
+      "stages": [
+        "follow-up"
+      ],
+      "evidence": "untested",
+      "disposition": "intentional",
+      "attention": true,
+      "outcome": "intentional",
+      "correctedSeverity": null,
+      "duplicateOf": null,
+      "note": null
+    },
+    {
+      "id": "RL-10",
+      "caseHash": null,
+      "title": null,
+      "severity": "low",
+      "category": "idempotency",
+      "sources": [
+        "claude"
+      ],
+      "stages": [
+        "discovery"
+      ],
+      "evidence": "untested",
+      "disposition": "confirmed",
+      "attention": false,
+      "outcome": "confirmed",
+      "correctedSeverity": null,
+      "duplicateOf": null,
+      "note": null
+    }
+  ],
+  "misses": [
+    {
+      "category": "correctness",
+      "severity": "low",
+      "location": null,
+      "note": null
+    }
+  ]
+}

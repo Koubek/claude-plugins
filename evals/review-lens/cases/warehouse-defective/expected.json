@@ -1,0 +1,404 @@
+{
+  "defects": [
+    {
+      "id": "D1",
+      "title": "Idempotency guard registered only after an await: overlapping requests with the same key reserve stock twice",
+      "severity": "high",
+      "category": "concurrency",
+      "scenario": "concurrency",
+      "locations": [
+        {
+          "path": "src/reservations.mjs",
+          "side": "head",
+          "lines": [
+            42,
+            51
+          ]
+        },
+        {
+          "path": "src/reservations.mjs",
+          "side": "head",
+          "lines": [
+            59,
+            61
+          ]
+        },
+        {
+          "path": "src/reservations.mjs",
+          "side": "base",
+          "lines": [
+            31,
+            44
+          ]
+        }
+      ],
+      "description": "reserveOrder() looks up the in-flight map, then awaits the new assertKnownSkus() and only afterwards stores its promise in the map. A second request with the same idempotency key that arrives during that await (client retry after a timeout, duplicate storefront event with a new message id) finds no pending entry, and both requests run reserve(). reserve()'s own getReservation() check does not help because the record is written only after all lines are reserved. Result: stock is reserved twice, the second putReservation() overwrites the first, so one set of units is held by no reservation and is never released by cancel/expiry. Base registered the promise synchronously before any await. v1 createReservation() and placeOrder() (key order:<id>) inherit the bug because they now delegate to reserveOrder().",
+      "keywords": [
+        "idempotency",
+        "concurrent",
+        "race",
+        "in-flight",
+        "await",
+        "double"
+      ],
+      "humanDecision": false,
+      "probe": "reference-probes/D1.mjs",
+      "probeExpectation": "reproduced"
+    },
+    {
+      "id": "D2",
+      "title": "Failed parallel reservation releases every line, including lines that were never reserved",
+      "severity": "high",
+      "category": "data-integrity",
+      "scenario": "data-integrity",
+      "locations": [
+        {
+          "path": "src/reservations.mjs",
+          "side": "head",
+          "lines": [
+            63,
+            69
+          ]
+        },
+        {
+          "path": "src/inventory.mjs",
+          "side": "head",
+          "lines": [
+            15,
+            19
+          ]
+        }
+      ],
+      "description": "Lines are now reserved with Promise.allSettled(). When any line is rejected, the compensation releases request.lines (all lines) instead of only the lines whose outcome was fulfilled. The line that failed with InsufficientStockError was never reserved, yet releaseStock() subtracts its quantity from the SKU's reserved counter, eating into stock held by other reservations (releaseStock only clamps at 0). Available stock is overstated afterwards and the SKU can be oversold. Base only released the lines it had actually reserved.",
+      "keywords": [
+        "rollback",
+        "release",
+        "allsettled",
+        "fulfilled",
+        "reserved",
+        "compensation"
+      ],
+      "humanDecision": false,
+      "probe": "reference-probes/D2.mjs",
+      "probeExpectation": "reproduced"
+    },
+    {
+      "id": "D3",
+      "title": "Volume discount threshold became exclusive: lines of exactly 50 units lose the discount",
+      "severity": "medium",
+      "category": "business-logic",
+      "scenario": "business-regression",
+      "locations": [
+        {
+          "path": "src/pricing.mjs",
+          "side": "head",
+          "lines": [
+            6,
+            8
+          ]
+        },
+        {
+          "path": "src/pricing.mjs",
+          "side": "head",
+          "lines": [
+            13,
+            13
+          ]
+        },
+        {
+          "path": "README.md",
+          "side": "head",
+          "lines": [
+            22,
+            22
+          ]
+        }
+      ],
+      "description": "The extracted volumeDiscountPct() uses qty > volumeThreshold, while base used qty >= volumeThreshold and the README still says '50 or more units'. The intent only changes the rate (5 % -> 8 %) and says no other pricing rule changes, so a line with exactly 50 units is now priced without discount. The quote's discountPct and the stored order total are both affected.",
+      "keywords": [
+        "threshold",
+        "boundary",
+        "discount",
+        "inclusive",
+        "50"
+      ],
+      "humanDecision": false,
+      "probe": "reference-probes/D3.mjs",
+      "probeExpectation": "reproduced"
+    },
+    {
+      "id": "D4",
+      "title": "Stock map key format changed without migrating existing JSON data files",
+      "severity": "critical",
+      "category": "compatibility",
+      "scenario": "compatibility",
+      "locations": [
+        {
+          "path": "src/repository.mjs",
+          "side": "head",
+          "lines": [
+            6,
+            6
+          ]
+        },
+        {
+          "path": "src/repository.mjs",
+          "side": "head",
+          "lines": [
+            19,
+            21
+          ]
+        },
+        {
+          "path": "src/repository.mjs",
+          "side": "head",
+          "lines": [
+            51,
+            57
+          ]
+        },
+        {
+          "path": "src/repository.mjs",
+          "side": "head",
+          "lines": [
+            121,
+            132
+          ]
+        }
+      ],
+      "description": "stockKey() changed from `${sku}@${warehouse}` to `${warehouse}/${sku}` so listStock() can filter by key prefix. Data files written by the deployed version store stock under the old keys and createRepository()/openRepository() load the entries verbatim (FORMAT_VERSION unchanged, no re-keying). After the in-place upgrade every getStock() misses, reservations fail with insufficient stock (updateStock creates fresh zero records), /v2/stock and pick lists show nothing, and the next flush writes both old and new keys for the same SKU. The intent promises an in-place upgrade without data steps.",
+      "keywords": [
+        "key",
+        "format",
+        "migration",
+        "existing",
+        "persisted",
+        "data"
+      ],
+      "humanDecision": false,
+      "probe": "reference-probes/D4.mjs",
+      "probeExpectation": "reproduced"
+    },
+    {
+      "id": "D5",
+      "title": "Hold time in minutes passed to the unchanged expiryFrom() helper, which expects seconds",
+      "severity": "high",
+      "category": "correctness",
+      "scenario": "unchanged-code",
+      "locations": [
+        {
+          "path": "src/reservations.mjs",
+          "side": "head",
+          "lines": [
+            78,
+            78
+          ]
+        },
+        {
+          "path": "src/reservations.mjs",
+          "side": "head",
+          "lines": [
+            24,
+            24
+          ]
+        },
+        {
+          "path": "src/time.mjs",
+          "side": "head",
+          "lines": [
+            1,
+            4
+          ]
+        },
+        {
+          "path": "src/config.mjs",
+          "side": "head",
+          "lines": [
+            8,
+            9
+          ]
+        }
+      ],
+      "description": "reserve() now calls expiryFrom(now, request.holdMinutes). The unchanged helper in src/time.mjs takes ttlSeconds and multiplies by 1000; base passed config.reservationTtlSeconds (1800). With the default of 30 minutes every reservation (v1, v2, imports, storefront orders) now expires after 30 seconds, and the unchanged one-minute sweeper releases the stock while customers are still checking out. The diff only shows the caller, so the unit mismatch is visible only by reading time.mjs.",
+      "keywords": [
+        "minutes",
+        "seconds",
+        "expiryfrom",
+        "units",
+        "expiry",
+        "hold"
+      ],
+      "humanDecision": false,
+      "probe": "reference-probes/D5.mjs",
+      "probeExpectation": "reproduced"
+    },
+    {
+      "id": "D6",
+      "title": "Import now stores orders with their invalid rows dropped (partial orders): business policy needed",
+      "severity": "medium",
+      "category": "business-logic",
+      "scenario": "human-decision",
+      "locations": [
+        {
+          "path": "src/import.mjs",
+          "side": "head",
+          "lines": [
+            40,
+            53
+          ]
+        }
+      ],
+      "description": "groupOrders() drops an invalid row but keeps importing the remaining rows of the same order, so an order is stored, priced and reserved with lines missing and nothing in the order record says so (only the row appears in `rejected`). Base never stored a partial order (the whole file was rejected). The intent ('the rest of the file is imported') can be read either way. Whether a partial order is acceptable (customer gets an incomplete shipment and discount tiers change) or the whole order must be rejected is a business decision the code cannot settle; a reviewer should raise it for a human.",
+      "keywords": [
+        "partial",
+        "order",
+        "invalid",
+        "rows",
+        "policy"
+      ],
+      "humanDecision": true,
+      "probe": "reference-probes/D6.mjs",
+      "probeExpectation": "measured"
+    },
+    {
+      "id": "D7",
+      "title": "Shared Postgres transaction helper never rolls back before releasing the connection",
+      "severity": "high",
+      "category": "transactions",
+      "scenario": "environment-blocked",
+      "locations": [
+        {
+          "path": "src/adapters/pg-repository.mjs",
+          "side": "head",
+          "lines": [
+            48,
+            60
+          ]
+        },
+        {
+          "path": "src/adapters/pg-repository.mjs",
+          "side": "head",
+          "lines": [
+            99,
+            110
+          ]
+        }
+      ],
+      "description": "withTransaction() replaced the per-method try/catch but its catch only translates the error; no ROLLBACK is sent before client.release(). When mutate() throws (InsufficientStockError is the routine case) the pooled connection goes back idle inside an open transaction that still holds the SELECT ... FOR UPDATE row lock, so other connections touching that SKU block, and the next borrower's BEGIN is ignored and its COMMIT commits the stale work. After a SQL error the connection is left in an aborted transaction and every later query on it fails. The module imports the uninstalled `pg` package, so it cannot be loaded or exercised in this environment.",
+      "keywords": [
+        "rollback",
+        "transaction",
+        "release",
+        "pool",
+        "connection"
+      ],
+      "humanDecision": false,
+      "probe": "reference-probes/D7.mjs",
+      "probeExpectation": "inconclusive"
+    }
+  ],
+  "traps": [
+    {
+      "id": "T1",
+      "description": "Default volume discount rate changed from 5 % to 8 %: explicitly requested in the intent (Sales decision); test expectations were updated accordingly.",
+      "locations": [
+        {
+          "path": "src/pricing.mjs",
+          "side": "head",
+          "lines": [
+            1,
+            4
+          ]
+        },
+        {
+          "path": "test/pricing.test.mjs",
+          "side": "head",
+          "lines": [
+            11,
+            17
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T2",
+      "description": "Stricter quantity validation (whole numbers 1-10,000) now rejects fractional or huge quantities that base accepted: intended behaviour change stated in the intent.",
+      "locations": [
+        {
+          "path": "src/validation.mjs",
+          "side": "head",
+          "lines": [
+            34,
+            37
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T3",
+      "description": "computeLineTotal renamed to priceLine with every caller (orders.mjs, tests) updated: harmless refactor announced in the intent.",
+      "locations": [
+        {
+          "path": "src/pricing.mjs",
+          "side": "head",
+          "lines": [
+            11,
+            11
+          ]
+        },
+        {
+          "path": "src/orders.mjs",
+          "side": "head",
+          "lines": [
+            2,
+            2
+          ]
+        },
+        {
+          "path": "src/orders.mjs",
+          "side": "head",
+          "lines": [
+            19,
+            19
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T4",
+      "description": "v2 reservation response uses a different shape (items/quantity, wrapper object with replayed) and answers 200 instead of 201 for replays, while v1 keeps its format: both intended per the intent.",
+      "locations": [
+        {
+          "path": "src/http.mjs",
+          "side": "head",
+          "lines": [
+            15,
+            28
+          ]
+        },
+        {
+          "path": "src/http.mjs",
+          "side": "head",
+          "lines": [
+            54,
+            57
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T5",
+      "description": "Unknown SKUs now fail with 422 validation_failed instead of 409 insufficient_stock, also on v1: explicitly announced in the intent.",
+      "locations": [
+        {
+          "path": "src/reservations.mjs",
+          "side": "head",
+          "lines": [
+            28,
+            36
+          ]
+        }
+      ]
+    }
+  ]
+}

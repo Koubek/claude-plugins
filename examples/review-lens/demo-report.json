@@ -1,0 +1,743 @@
+{
+  "schema": "review-lens/v2",
+  "reviewId": "2449b44a-2195-4584-a30f-76c570821fc7",
+  "createdAt": "2026-12-17T14:32:26.355Z",
+  "tool": {
+    "name": "review-lens",
+    "version": "1.0.0"
+  },
+  "title": "Move refunds to delivery events",
+  "intent": "Refunds are now triggered by delivery events from the returns queue. The store credits a wallet once for each approved return. The queue delivers at least once, so a message can arrive more than once. Unit prices are stored in cents; a return can contain several units.",
+  "demo": true,
+  "target": {
+    "kind": "range",
+    "base": "f08325a69725df6b60fa4059e372aaddb6827e68",
+    "head": "4e35c08e5da237f572199765960ba354185ae15e",
+    "tree": "ee195e9f0b999f8538c244dfcdcd9377ce615bef",
+    "baseRef": "main",
+    "headRef": "refs/heads/return-events",
+    "pinnedAt": "2026-12-17T14:32:26.355Z"
+  },
+  "plan": {
+    "profile": "quick",
+    "tier": null,
+    "reasons": [
+      "Sample review: the findings below were written by hand to demonstrate the report."
+    ],
+    "perspectives": [
+      "correctness",
+      "business-logic",
+      "data-integrity",
+      "idempotency"
+    ],
+    "signals": {
+      "data-integrity": {
+        "paths": [],
+        "words": [
+          "quantity"
+        ]
+      },
+      "idempotency": {
+        "paths": [],
+        "words": [
+          "attempt"
+        ]
+      }
+    },
+    "areas": [],
+    "stats": {
+      "files": 1,
+      "lines": 6
+    },
+    "requires": {
+      "discovery": 1,
+      "adversarial": false,
+      "followUp": false,
+      "verify": "high",
+      "areas": []
+    }
+  },
+  "passes": [
+    {
+      "id": "P1",
+      "kind": "local",
+      "provider": "human",
+      "ok": true,
+      "startedAt": "2026-01-02T10:05:00Z",
+      "durationMs": null
+    }
+  ],
+  "gaps": [
+    "Sample review. The production queue and the returns policy are outside this example; the probes run the real local code against an in-memory ledger."
+  ],
+  "rejected": [],
+  "findings": [
+    {
+      "id": "RL-01",
+      "sources": [
+        "human"
+      ],
+      "foundIn": [
+        "P1"
+      ],
+      "title": "A redelivered message credits the same return twice",
+      "severity": "high",
+      "category": "idempotency",
+      "confidence": "high",
+      "impact": "A customer receives $80 for a $40 return whenever the queue redelivers a message, which at-least-once delivery does routinely.",
+      "preconditions": [
+        "The queue redelivers a return message (for example after a lost acknowledgment)."
+      ],
+      "flow": [
+        "Attempt A1 credits return R7 with $40 under key A1.",
+        "The acknowledgment is lost, so the queue sends attempt A2.",
+        "The key is now the attempt id, so the ledger accepts A2 as new.",
+        "The wallet ends at $80."
+      ],
+      "expected": "One $40 credit for return R7, however often the message arrives.",
+      "actual": "One $40 credit per delivery attempt.",
+      "where": {
+        "path": "src/returns.mjs",
+        "line": 5,
+        "side": "head"
+      },
+      "related": [
+        {
+          "path": "src/ledger.mjs",
+          "line": 2,
+          "side": "head",
+          "role": "guard",
+          "note": "The ledger deduplicates by key, so the key decides what counts as a repeat."
+        },
+        {
+          "path": "src/messages.mjs",
+          "line": 3,
+          "side": "head",
+          "role": "caller",
+          "note": "Every delivery attempt gets a new attempt id."
+        },
+        {
+          "path": "src/returns.mjs",
+          "line": 5,
+          "side": "base",
+          "role": "baseline",
+          "note": "The previous version keyed the credit on the return id."
+        }
+      ],
+      "sequence": {
+        "actors": [
+          "Queue",
+          "Worker",
+          "Ledger"
+        ],
+        "steps": [
+          {
+            "from": "Queue",
+            "to": "Worker",
+            "label": "deliver R7 (attempt A1)"
+          },
+          {
+            "from": "Worker",
+            "to": "Ledger",
+            "label": "credit(key A1, $40)"
+          },
+          {
+            "from": "Queue",
+            "to": "Worker",
+            "label": "redeliver R7 (attempt A2)"
+          },
+          {
+            "from": "Worker",
+            "to": "Ledger",
+            "label": "credit(key A2, $40): accepted again"
+          }
+        ]
+      },
+      "decision": {
+        "question": "Can one return legitimately produce more than one credit?",
+        "owner": "Owner of the returns and refunds process",
+        "why": "Keying on the return id alone stops duplicates but would also block a legitimate second, partial credit for the same return.",
+        "options": [
+          {
+            "answer": "No, one credit per return",
+            "consequence": "Key the credit on the return id, as before."
+          },
+          {
+            "answer": "Yes, partial credits exist",
+            "consequence": "Key on a stable approved-credit id issued when the refund is approved."
+          }
+        ]
+      },
+      "test": "Deliver R7 twice with different attempt ids through the real handler and read the wallet; a control credits two different returns.",
+      "fix": "Deduplicate on a stable approved-credit (or return) id; keep the attempt id for diagnostics only.",
+      "uncertainty": "Whether partial credits exist decides the correct key; the duplicate itself is reproduced.",
+      "verification": [
+        {
+          "pass": "P1",
+          "by": "human",
+          "verdict": "confirmed",
+          "confidence": "high",
+          "reason": "The ledger guard deduplicates by key, and src/returns.mjs:5 now passes the per-attempt id from src/messages.mjs:3, so a redelivery is a new key.",
+          "evidence": [],
+          "suggestedSeverity": null,
+          "binding": "2db41863bcf828949af5014b5e5507b26d5bd20514975fb92dd04cf27f6f07a1",
+          "at": "2026-01-02T10:10:00Z"
+        }
+      ],
+      "mergedFrom": [],
+      "caseHash": "2db41863bcf828949af5014b5e5507b26d5bd20514975fb92dd04cf27f6f07a1",
+      "code": [
+        {
+          "path": "src/returns.mjs",
+          "line": 5,
+          "side": "head",
+          "role": "primary",
+          "start": 1,
+          "lines": [
+            "import { credit } from './ledger.mjs'",
+            "",
+            "export function returnItems(wallet, item, delivery) {",
+            "  const refund = item.paidCents",
+            "  const key = delivery.attemptId",
+            "  credit(wallet, key, refund)",
+            "  return refund",
+            "}",
+            "",
+            "export function deadline(order) {",
+            "  return order.shippedAt + 30"
+          ]
+        },
+        {
+          "path": "src/ledger.mjs",
+          "line": 2,
+          "side": "head",
+          "role": "guard",
+          "note": "The ledger deduplicates by key, so the key decides what counts as a repeat.",
+          "start": 1,
+          "lines": [
+            "export function credit(wallet, key, amount) {",
+            "  if (wallet.postings.has(key)) return",
+            "  wallet.postings.add(key)",
+            "  wallet.balance += amount",
+            "}",
+            ""
+          ]
+        },
+        {
+          "path": "src/messages.mjs",
+          "line": 3,
+          "side": "head",
+          "role": "caller",
+          "note": "Every delivery attempt gets a new attempt id.",
+          "start": 1,
+          "lines": [
+            "export function message(attempt, returnId) {",
+            "  return {",
+            "    attemptId: attempt,",
+            "    returnId",
+            "  }",
+            "}",
+            ""
+          ]
+        },
+        {
+          "path": "src/returns.mjs",
+          "line": 5,
+          "side": "base",
+          "role": "baseline",
+          "note": "The previous version keyed the credit on the return id.",
+          "start": 1,
+          "lines": [
+            "import { credit } from './ledger.mjs'",
+            "",
+            "export function returnItems(wallet, item, delivery) {",
+            "  const refund = item.paidCents * item.quantity",
+            "  const key = item.returnId",
+            "  credit(wallet, key, refund)",
+            "  return refund",
+            "}",
+            "",
+            "export function deadline(order) {",
+            "  return order.deliveredAt + 30"
+          ]
+        }
+      ],
+      "evidence": {
+        "id": "RL-01",
+        "adapter": "node",
+        "runtime": "node v22.22.1",
+        "base": "f08325a69725df6b60fa4059e372aaddb6827e68",
+        "head": "4e35c08e5da237f572199765960ba354185ae15e",
+        "probeName": "redelivery.mjs",
+        "probeSha256": "ed2f138e19e8eadf24b36854d832806ab0a84ab394453994f95ab7296b471825",
+        "capturedAt": "2026-12-17T14:32:26.385Z",
+        "baseline": {
+          "outcome": "pass",
+          "expected": "4000 cents",
+          "actual": "4000 cents",
+          "detail": "R7 delivered twice with attempt ids A1 and A2; 1 ledger posting(s).",
+          "exitCode": 0,
+          "controls": [
+            {
+              "name": "two different returns credit twice",
+              "expected": "2000 cents",
+              "actual": "2000 cents",
+              "outcome": "pass"
+            }
+          ]
+        },
+        "candidate": {
+          "outcome": "fail",
+          "expected": "4000 cents",
+          "actual": "8000 cents",
+          "detail": "R7 delivered twice with attempt ids A1 and A2; 2 ledger posting(s).",
+          "exitCode": 0,
+          "controls": [
+            {
+              "name": "two different returns credit twice",
+              "expected": "2000 cents",
+              "actual": "2000 cents",
+              "outcome": "pass"
+            }
+          ]
+        },
+        "status": "reproduced"
+      },
+      "probe": "import { returnItems } from './src/returns.mjs'\nimport { message } from './src/messages.mjs'\n\n// Defect check: the same return delivered twice (two attempts) must credit once.\nconst wallet = { balance: 0, postings: new Set() }\nconst item = { returnId: 'R7', paidCents: 4000, quantity: 1 }\nfor (const attempt of ['A1', 'A2']) returnItems(wallet, item, message(attempt, 'R7'))\n\n// Control: two different returns must still credit twice.\nconst other = { balance: 0, postings: new Set() }\nreturnItems(other, { returnId: 'R8', paidCents: 1000, quantity: 1 }, message('A3', 'R8'))\nreturnItems(other, { returnId: 'R9', paidCents: 1000, quantity: 1 }, message('A4', 'R9'))\n\nconsole.log(JSON.stringify({\n  expected: '4000 cents', actual: wallet.balance + ' cents',\n  detail: 'R7 delivered twice with attempt ids A1 and A2; ' + wallet.postings.size + ' ledger posting(s).',\n  controls: [{ name: 'two different returns credit twice', expected: '2000 cents', actual: other.balance + ' cents' }]\n}))\n",
+      "evidenceState": "current",
+      "status": "reproduced",
+      "evidenceSummary": "Reproduced: the baseline met the expectation and the candidate violated it.",
+      "disposition": "confirmed",
+      "verdicts": [
+        {
+          "pass": "P1",
+          "by": "human",
+          "verdict": "confirmed",
+          "confidence": "high",
+          "reason": "The ledger guard deduplicates by key, and src/returns.mjs:5 now passes the per-attempt id from src/messages.mjs:3, so a redelivery is a new key.",
+          "evidence": [],
+          "suggestedSeverity": null,
+          "binding": "2db41863bcf828949af5014b5e5507b26d5bd20514975fb92dd04cf27f6f07a1",
+          "at": "2026-01-02T10:10:00Z"
+        }
+      ],
+      "staleVerdicts": 0,
+      "stages": [
+        "local"
+      ],
+      "singleSource": true,
+      "attention": true
+    },
+    {
+      "id": "RL-02",
+      "sources": [
+        "human"
+      ],
+      "foundIn": [
+        "P1"
+      ],
+      "title": "A multi-unit return credits only one unit",
+      "severity": "high",
+      "category": "business-logic",
+      "confidence": "high",
+      "impact": "Returning three $12 items credits $12 instead of $36; every multi-unit return underpays the customer.",
+      "preconditions": [
+        "A return contains more than one unit of an item."
+      ],
+      "flow": [
+        "A customer returns three identical items.",
+        "The handler takes the unit price without the quantity.",
+        "The wallet receives one third of the refund."
+      ],
+      "expected": "3 × $12 = $36 credited.",
+      "actual": "$12 credited.",
+      "where": {
+        "path": "src/returns.mjs",
+        "line": 4,
+        "side": "head"
+      },
+      "related": [
+        {
+          "path": "src/returns.mjs",
+          "line": 4,
+          "side": "base",
+          "role": "baseline",
+          "note": "The previous version multiplied by the quantity."
+        }
+      ],
+      "sequence": null,
+      "decision": null,
+      "test": "Return three units at 1200 cents through the real handler and assert 3600 cents; a control returns a single unit.",
+      "fix": "Multiply the unit price by the returned quantity again.",
+      "uncertainty": null,
+      "verification": [
+        {
+          "pass": "P1",
+          "by": "human",
+          "verdict": "confirmed",
+          "confidence": "high",
+          "reason": "src/returns.mjs:4 dropped the quantity factor that the base revision applied; nothing downstream multiplies it back.",
+          "evidence": [],
+          "suggestedSeverity": null,
+          "binding": "d45eb29ee7f77607cb1fedc9410ead28ccfb37cd259ace1e35cfa1fb961b76cd",
+          "at": "2026-01-02T10:10:00Z"
+        }
+      ],
+      "mergedFrom": [],
+      "caseHash": "d45eb29ee7f77607cb1fedc9410ead28ccfb37cd259ace1e35cfa1fb961b76cd",
+      "code": [
+        {
+          "path": "src/returns.mjs",
+          "line": 4,
+          "side": "head",
+          "role": "primary",
+          "start": 1,
+          "lines": [
+            "import { credit } from './ledger.mjs'",
+            "",
+            "export function returnItems(wallet, item, delivery) {",
+            "  const refund = item.paidCents",
+            "  const key = delivery.attemptId",
+            "  credit(wallet, key, refund)",
+            "  return refund",
+            "}",
+            "",
+            "export function deadline(order) {"
+          ]
+        },
+        {
+          "path": "src/returns.mjs",
+          "line": 4,
+          "side": "base",
+          "role": "baseline",
+          "note": "The previous version multiplied by the quantity.",
+          "start": 1,
+          "lines": [
+            "import { credit } from './ledger.mjs'",
+            "",
+            "export function returnItems(wallet, item, delivery) {",
+            "  const refund = item.paidCents * item.quantity",
+            "  const key = item.returnId",
+            "  credit(wallet, key, refund)",
+            "  return refund",
+            "}",
+            "",
+            "export function deadline(order) {"
+          ]
+        }
+      ],
+      "evidence": {
+        "id": "RL-02",
+        "adapter": "node",
+        "runtime": "node v22.22.1",
+        "base": "f08325a69725df6b60fa4059e372aaddb6827e68",
+        "head": "4e35c08e5da237f572199765960ba354185ae15e",
+        "probeName": "quantity.mjs",
+        "probeSha256": "deb5b52713173a7e3fa0af6efa79cba2b022c6f114af3807ee5600c7c3052f84",
+        "capturedAt": "2026-12-17T14:32:26.662Z",
+        "baseline": {
+          "outcome": "pass",
+          "expected": "3600 cents",
+          "actual": "3600 cents",
+          "detail": "One return of three units at 1200 cents each, delivered once.",
+          "exitCode": 0,
+          "controls": [
+            {
+              "name": "a single unit is credited once",
+              "expected": "1200 cents",
+              "actual": "1200 cents",
+              "outcome": "pass"
+            }
+          ]
+        },
+        "candidate": {
+          "outcome": "fail",
+          "expected": "3600 cents",
+          "actual": "1200 cents",
+          "detail": "One return of three units at 1200 cents each, delivered once.",
+          "exitCode": 0,
+          "controls": [
+            {
+              "name": "a single unit is credited once",
+              "expected": "1200 cents",
+              "actual": "1200 cents",
+              "outcome": "pass"
+            }
+          ]
+        },
+        "fixed": "6a1f2498405f414624ee438520578ef5fa61e62e",
+        "fixedRun": {
+          "outcome": "pass",
+          "expected": "3600 cents",
+          "actual": "3600 cents",
+          "detail": "One return of three units at 1200 cents each, delivered once.",
+          "exitCode": 0,
+          "controls": [
+            {
+              "name": "a single unit is credited once",
+              "expected": "1200 cents",
+              "actual": "1200 cents",
+              "outcome": "pass"
+            }
+          ]
+        },
+        "status": "reproduced"
+      },
+      "probe": "import { returnItems } from './src/returns.mjs'\n\nconst wallet = { balance: 0, postings: new Set() }\nreturnItems(wallet, { returnId: 'R8', paidCents: 1200, quantity: 3 }, { attemptId: 'A3' })\nconst single = { balance: 0, postings: new Set() }\nreturnItems(single, { returnId: 'R9', paidCents: 1200, quantity: 1 }, { attemptId: 'A4' })\n\nconsole.log(JSON.stringify({\n  expected: '3600 cents', actual: wallet.balance + ' cents',\n  detail: 'One return of three units at 1200 cents each, delivered once.',\n  controls: [{ name: 'a single unit is credited once', expected: '1200 cents', actual: single.balance + ' cents' }]\n}))\n",
+      "evidenceState": "current",
+      "status": "reproduced",
+      "evidenceSummary": "Reproduced: the baseline met the expectation and the candidate violated it. The fixed revision passes, controls included.",
+      "disposition": "confirmed",
+      "verdicts": [
+        {
+          "pass": "P1",
+          "by": "human",
+          "verdict": "confirmed",
+          "confidence": "high",
+          "reason": "src/returns.mjs:4 dropped the quantity factor that the base revision applied; nothing downstream multiplies it back.",
+          "evidence": [],
+          "suggestedSeverity": null,
+          "binding": "d45eb29ee7f77607cb1fedc9410ead28ccfb37cd259ace1e35cfa1fb961b76cd",
+          "at": "2026-01-02T10:10:00Z"
+        }
+      ],
+      "staleVerdicts": 0,
+      "stages": [
+        "local"
+      ],
+      "singleSource": true,
+      "attention": false
+    },
+    {
+      "id": "RL-03",
+      "sources": [
+        "human"
+      ],
+      "foundIn": [
+        "P1"
+      ],
+      "title": "Shipping time now shortens the return window",
+      "severity": "medium",
+      "category": "compatibility",
+      "confidence": "medium",
+      "impact": "A parcel six days in transit leaves the customer 24 days to return it instead of 30, if the promise counts from delivery.",
+      "preconditions": [
+        "Shipping takes several days."
+      ],
+      "flow": [
+        "The order ships on day 1.",
+        "It arrives on day 7.",
+        "The window now ends on day 31 instead of day 37."
+      ],
+      "expected": "The window follows the published returns promise.",
+      "actual": "The window starts at shipping instead of delivery.",
+      "where": {
+        "path": "src/returns.mjs",
+        "line": 11,
+        "side": "head"
+      },
+      "related": [
+        {
+          "path": "src/returns.mjs",
+          "line": 11,
+          "side": "base",
+          "role": "baseline"
+        }
+      ],
+      "sequence": null,
+      "decision": {
+        "question": "Does the 30-day return window start at shipping or at delivery?",
+        "owner": "Returns policy owner",
+        "why": "The probe shows that the date moved; only the published customer promise says which date is correct.",
+        "options": [
+          {
+            "answer": "At delivery",
+            "consequence": "Restore deliveredAt: this change is a regression."
+          },
+          {
+            "answer": "At shipping",
+            "consequence": "Keep the change and update the published policy text."
+          }
+        ]
+      },
+      "test": "Measure the last eligible day for an order six days in transit, without asserting a policy.",
+      "fix": "If the promise counts from delivery, restore deliveredAt; otherwise record the intentional change and update the policy text.",
+      "uncertainty": "The correct behavior depends on the returns policy.",
+      "verification": [
+        {
+          "pass": "P1",
+          "by": "human",
+          "verdict": "unresolved",
+          "confidence": "medium",
+          "reason": "The start date changed from deliveredAt to shippedAt; whether that is a defect depends on the returns promise, which the code does not contain.",
+          "evidence": [],
+          "suggestedSeverity": null,
+          "binding": "8eebda3a80e93b2636993a1f78b5552392e71ce42a5b34164515a97017573dce",
+          "at": "2026-01-02T10:10:00Z"
+        }
+      ],
+      "mergedFrom": [],
+      "caseHash": "8eebda3a80e93b2636993a1f78b5552392e71ce42a5b34164515a97017573dce",
+      "code": [
+        {
+          "path": "src/returns.mjs",
+          "line": 11,
+          "side": "head",
+          "role": "primary",
+          "start": 5,
+          "lines": [
+            "  const key = delivery.attemptId",
+            "  credit(wallet, key, refund)",
+            "  return refund",
+            "}",
+            "",
+            "export function deadline(order) {",
+            "  return order.shippedAt + 30",
+            "}",
+            ""
+          ]
+        },
+        {
+          "path": "src/returns.mjs",
+          "line": 11,
+          "side": "base",
+          "role": "baseline",
+          "start": 5,
+          "lines": [
+            "  const key = item.returnId",
+            "  credit(wallet, key, refund)",
+            "  return refund",
+            "}",
+            "",
+            "export function deadline(order) {",
+            "  return order.deliveredAt + 30",
+            "}",
+            ""
+          ]
+        }
+      ],
+      "evidence": {
+        "id": "RL-03",
+        "adapter": "node",
+        "runtime": "node v22.22.1",
+        "base": "f08325a69725df6b60fa4059e372aaddb6827e68",
+        "head": "4e35c08e5da237f572199765960ba354185ae15e",
+        "probeName": "window.mjs",
+        "probeSha256": "b1272fa4d4cb8d79441a0943e6b697ba1645f557640ba916408bd9926b14b08d",
+        "capturedAt": "2026-12-17T14:32:27.096Z",
+        "baseline": {
+          "outcome": "measured",
+          "expected": null,
+          "actual": "day 37",
+          "detail": "Shipped on day 1, delivered on day 7: the window ends 30 days after delivery.",
+          "exitCode": 0,
+          "controls": []
+        },
+        "candidate": {
+          "outcome": "measured",
+          "expected": null,
+          "actual": "day 31",
+          "detail": "Shipped on day 1, delivered on day 7: the window ends 24 days after delivery.",
+          "exitCode": 0,
+          "controls": []
+        },
+        "status": "measured"
+      },
+      "probe": "import { deadline } from './src/returns.mjs'\n\nconst order = { shippedAt: 1, deliveredAt: 7 }\nconst last = deadline(order)\nconsole.log(JSON.stringify({\n  expected: null, actual: 'day ' + last,\n  detail: 'Shipped on day 1, delivered on day 7: the window ends ' + (last - order.deliveredAt) + ' days after delivery.'\n}))\n",
+      "evidenceState": "current",
+      "status": "measured",
+      "evidenceSummary": "Measured: behavior recorded on both revisions without an established expected outcome.",
+      "disposition": "unresolved",
+      "verdicts": [
+        {
+          "pass": "P1",
+          "by": "human",
+          "verdict": "unresolved",
+          "confidence": "medium",
+          "reason": "The start date changed from deliveredAt to shippedAt; whether that is a defect depends on the returns promise, which the code does not contain.",
+          "evidence": [],
+          "suggestedSeverity": null,
+          "binding": "8eebda3a80e93b2636993a1f78b5552392e71ce42a5b34164515a97017573dce",
+          "at": "2026-01-02T10:10:00Z"
+        }
+      ],
+      "staleVerdicts": 0,
+      "stages": [
+        "local"
+      ],
+      "singleSource": true,
+      "attention": true
+    }
+  ],
+  "carried": [],
+  "generatedAt": "2026-12-17T14:32:27.340Z",
+  "generator": {
+    "name": "review-lens",
+    "version": "1.0.0"
+  },
+  "changedFiles": [
+    {
+      "path": "src/returns.mjs",
+      "added": 3,
+      "deleted": 3
+    }
+  ],
+  "perspectiveTitles": {
+    "correctness": "Functional correctness",
+    "business-logic": "Business logic and requirements",
+    "data-integrity": "Data integrity",
+    "transactions": "Transactions and partial failures",
+    "concurrency": "Concurrency and race conditions",
+    "idempotency": "Idempotency and retries",
+    "authorization": "Authorization and data isolation",
+    "compatibility": "Backward compatibility",
+    "migration": "Database and data migrations",
+    "deployment": "Deployment and rollback",
+    "performance": "Performance and resource management",
+    "error-handling": "Error handling and recovery",
+    "test-quality": "Test quality and missing coverage"
+  },
+  "outcome": {
+    "status": "complete",
+    "headline": "Review complete: 3 finding(s).",
+    "reasons": [],
+    "warnings": [],
+    "stale": false
+  },
+  "stats": {
+    "bySeverity": {
+      "critical": 0,
+      "high": 2,
+      "medium": 1,
+      "low": 0
+    },
+    "byStatus": {
+      "reproduced": 2,
+      "failing": 0,
+      "measured": 1,
+      "observed": 0,
+      "not-reproduced": 0,
+      "inconclusive": 0,
+      "untested": 0
+    },
+    "byDisposition": {
+      "confirmed": 2,
+      "disputed": 0,
+      "unresolved": 1,
+      "pre-existing": 0,
+      "intentional": 0,
+      "contested": 0,
+      "unverified": 0
+    },
+    "attention": 2,
+    "providers": {
+      "human": {
+        "passes": 1,
+        "failed": 0,
+        "findings": 3,
+        "unique": 3,
+        "costUsd": 0
+      }
+    }
+  }
+}

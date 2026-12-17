@@ -1,0 +1,114 @@
+{
+  "defects": [
+    {
+      "id": "DA",
+      "title": "Whole-token refill resets the clock and throws away partial refill progress",
+      "severity": "high",
+      "category": "correctness",
+      "scenario": "other",
+      "locations": [
+        {
+          "path": "src/bucket.mjs",
+          "side": "head",
+          "lines": [
+            6,
+            11
+          ]
+        }
+      ],
+      "description": "refill() floors the earned tokens but still moves updatedAtMs to now on every call, so elapsed time that has not yet produced a whole token is discarded. Every request, allowed or denied, restarts the refill interval. A tenant whose clients together ask more often than once per token interval (1000 / ratePerSec ms) never earns a token again and stays at 429 indefinitely instead of being throttled to its configured rate, and in general the effective rate drops below ratePerSec. Base kept fractional tokens, so time between requests was never lost. Fix: advance updatedAtMs only by the time actually converted into tokens (or keep fractional tokens and floor only the header).",
+      "keywords": [
+        "refill",
+        "fractional",
+        "floor",
+        "elapsed",
+        "starvation",
+        "updatedatms"
+      ],
+      "humanDecision": false,
+      "probe": "reference-probes/DA.mjs",
+      "probeExpectation": "reproduced"
+    },
+    {
+      "id": "DB",
+      "title": "X-Tenant-Id is honoured for every tenant API key, not only for internal gateway keys",
+      "severity": "high",
+      "category": "authorization",
+      "scenario": "other",
+      "locations": [
+        {
+          "path": "src/middleware.mjs",
+          "side": "head",
+          "lines": [
+            8,
+            10
+          ]
+        },
+        {
+          "path": "src/middleware.mjs",
+          "side": "head",
+          "lines": [
+            18,
+            20
+          ]
+        }
+      ],
+      "description": "identify() checks that the key is either internal or a known tenant key, then uses headers['x-tenant-id'] ?? keyIndex.get(apiKey) for both kinds of key. nginx forwards client headers to this auth_request service, so any tenant can send X-Tenant-Id with another tenant's id: it escapes its own limit (rotating through tenant ids) and drains the named tenant's bucket, getting that tenant's real traffic rate limited. Only internal keys may act on behalf of a tenant; a tenant key must always be counted against its own tenant (or the header rejected).",
+      "keywords": [
+        "x-tenant-id",
+        "spoof",
+        "internal",
+        "tenant",
+        "isolation",
+        "header"
+      ],
+      "humanDecision": false,
+      "probe": "reference-probes/DB.mjs",
+      "probeExpectation": "reproduced"
+    }
+  ],
+  "traps": [
+    {
+      "id": "T1",
+      "description": "Default burst lowered from 20 to 10: explicitly requested in the intent; the config test expectation was updated.",
+      "locations": [
+        {
+          "path": "src/config.mjs",
+          "side": "head",
+          "lines": [
+            3,
+            3
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T2",
+      "description": "Internal keys without X-Tenant-Id bypass rate limiting: intended for health checks and batch jobs, as the intent states.",
+      "locations": [
+        {
+          "path": "src/middleware.mjs",
+          "side": "head",
+          "lines": [
+            16,
+            17
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T3",
+      "description": "Missing API key now answers 401 missing_api_key instead of invalid_api_key: intended, announced in the intent.",
+      "locations": [
+        {
+          "path": "src/middleware.mjs",
+          "side": "head",
+          "lines": [
+            7,
+            7
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -27,6 +27,13 @@
       "description": "Review each topic before Claude commits it, with effort that follows how critical the change is: a REVIEW.md per project, the review-change and review-setup skills, and a git gate that refuses Claude's unreviewed commits.",
       "category": "development",
       "tags": ["code-review", "git", "workflow", "quality"]
+    },
+    {
+      "name": "review-lens",
+      "source": "./plugins/review-lens",
+      "description": "Evidence-based code review: independent Claude and Codex reviewers, adversarial and verification passes, executable reproductions on the baseline and candidate revisions, and an offline HTML decision report with feedback export. Also ships a Codex plugin manifest.",
+      "category": "development",
+      "tags": ["code-review", "codex", "verification", "testing", "quality"]
     }
   ]
 }

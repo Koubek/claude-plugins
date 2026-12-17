@@ -1,0 +1,2 @@
+bin/review-lens text eol=lf
+bin/review-lens.cmd text eol=crlf

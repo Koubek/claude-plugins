@@ -1,0 +1,111 @@
+{
+  "$comment": "Review perspectives: the finding categories, the risk signals `plan` matches in the diff (paths and changed lines, case-insensitive regular expressions), and the focus text reviewers receive. `risk: high` perspectives push the plan toward the deep profile. `base` perspectives are always active.",
+  "perspectives": [
+    {
+      "id": "correctness",
+      "title": "Functional correctness",
+      "risk": "medium",
+      "base": true,
+      "focus": "Wrong results on normal and boundary inputs, off-by-one and null/empty cases, broken control flow, wrong variable or field used, changed return shapes.",
+      "paths": [],
+      "words": []
+    },
+    {
+      "id": "business-logic",
+      "title": "Business logic and requirements",
+      "risk": "medium",
+      "base": true,
+      "focus": "Behavior that contradicts the stated intent or acceptance criteria, missing requirements, regressions in adjacent flows that used to work, thresholds, rounding and policy rules.",
+      "paths": [],
+      "words": ["price", "discount", "tax", "invoice", "quota", "limit", "threshold", "policy", "rule", "eligib", "rounding"]
+    },
+    {
+      "id": "data-integrity",
+      "title": "Data integrity",
+      "risk": "high",
+      "focus": "State that can become inconsistent, lost or corrupted: writes without validation, lost updates, missing uniqueness, wrong keys, silent truncation, unit or encoding mismatches between writer and reader.",
+      "paths": ["(^|/)(models?|entities|schema|repositor(y|ies)|store|storage|db|dao|persistence)(/|\\.)", "\\.(sql|prisma)$"],
+      "words": ["insert", "update", "delete", "upsert", "save\\(", "persist", "commit", "unique", "primary key", "foreign key", "balance", "ledger", "quantity"]
+    },
+    {
+      "id": "transactions",
+      "title": "Transactions and partial failures",
+      "risk": "high",
+      "focus": "Multi-step operations that can stop half way: a crash or error between two writes, missing rollback or compensation, side effects (messages, emails, external calls) committed before the main write succeeds.",
+      "paths": [],
+      "words": ["transaction", "rollback", "begin", "commit", "savepoint", "compensat", "outbox", "two-phase", "atomic"]
+    },
+    {
+      "id": "concurrency",
+      "title": "Concurrency and race conditions",
+      "risk": "high",
+      "focus": "Check-then-act across an await, lock or process boundary, shared mutable state, lost updates, ordering assumptions, deadlocks, re-entrancy, overlapping requests by two users.",
+      "paths": ["(^|/)(workers?|jobs?|queues?|schedul\\w*|cron)(/|\\.)"],
+      "words": ["lock", "mutex", "semaphore", "concurrent", "parallel", "race", "thread", "async ", "await ", "promise\\.all", "atomic", "synchronized", "goroutine", "volatile"]
+    },
+    {
+      "id": "idempotency",
+      "title": "Idempotency and retries",
+      "risk": "high",
+      "focus": "The same request, message or event delivered twice; retries of non-idempotent operations; deduplication keys that change per attempt or collide across legitimately different operations.",
+      "paths": ["(^|/)(webhooks?|consumers?|handlers?|listeners?|subscribers?)(/|\\.)"],
+      "words": ["retry", "retries", "idempoten", "dedup", "redeliver", "at-least-once", "attempt", "backoff", "replay", "webhook"]
+    },
+    {
+      "id": "authorization",
+      "title": "Authorization and data isolation",
+      "risk": "high",
+      "focus": "Missing or bypassable permission checks, another tenant's or user's data reachable, trust in client-supplied identity, alternative entry points that skip a guard, secrets exposed in logs or responses.",
+      "paths": ["(^|/)(auth\\w*|permissions?|security|policies|acl|rbac|middleware)(/|\\.)"],
+      "words": ["auth", "permission", "role", "tenant", "owner", "acl", "token", "session", "password", "secret", "credential", "jwt", "oauth", "scope", "isAdmin", "allow"]
+    },
+    {
+      "id": "compatibility",
+      "title": "Backward compatibility",
+      "risk": "medium",
+      "focus": "Changed public APIs, response or message shapes, stored record formats, configuration keys, CLI flags or events that existing callers, old clients, old data or other services still depend on.",
+      "paths": ["(^|/)(api|public|contracts?|proto|openapi|sdk|client)(/|\\.)", "\\.(proto|graphql|avsc)$", "openapi", "swagger"],
+      "words": ["export ", "public ", "deprecat", "version", "v1", "v2", "breaking", "schema", "serializ", "deserializ", "json"]
+    },
+    {
+      "id": "migration",
+      "title": "Database and data migrations",
+      "risk": "high",
+      "focus": "Migrations that lock or rewrite large tables, lose or mis-convert data, cannot be rolled back, or assume an order relative to the code deploy; backfills that are not idempotent.",
+      "paths": ["(^|/)(migrations?|migrate|db/changelog|flyway|liquibase|alembic)(/|\\.)", "upgrade\\w*\\.al$"],
+      "words": ["migration", "migrate", "alter table", "add column", "drop column", "backfill", "upgrade", "onupgrade", "datatransfer"]
+    },
+    {
+      "id": "deployment",
+      "title": "Deployment and rollback",
+      "risk": "high",
+      "focus": "Old and new versions running side by side, feature flags, configuration or environment changes, ordering between services, what a rollback leaves behind.",
+      "paths": ["(^|/)(deploy\\w*|infra\\w*|k8s|kubernetes|helm|terraform|\\.github/workflows|docker\\w*)(/|\\.|$)", "Dockerfile", "\\.(tf|ya?ml|toml|ini|env\\.example)$"],
+      "words": ["feature flag", "featureflag", "rollout", "rollback", "env\\.", "process\\.env", "config", "environment"]
+    },
+    {
+      "id": "performance",
+      "title": "Performance and resource management",
+      "risk": "medium",
+      "focus": "Work that grows with data size (N+1 queries, nested loops, loading whole tables), missing limits or pagination, unbounded memory, leaked connections, file handles or timers.",
+      "paths": [],
+      "words": ["for each", "foreach", "findall", "select \\*", "loop", "cache", "pool", "connection", "stream", "buffer", "pagination", "limit"]
+    },
+    {
+      "id": "error-handling",
+      "title": "Error handling and recovery",
+      "risk": "medium",
+      "focus": "Swallowed errors, wrong error types or codes, failures reported as success, missing cleanup, retries that hide a permanent failure, user-visible messages that leak internals.",
+      "paths": [],
+      "words": ["catch", "except", "error", "throw", "raise", "fail", "timeout", "finally", "panic"]
+    },
+    {
+      "id": "test-quality",
+      "title": "Test quality and missing coverage",
+      "risk": "low",
+      "focus": "Changed behavior without a test, tests that assert the implementation instead of the requirement, weakened or deleted assertions, mocks that hide the real failure.",
+      "paths": ["(^|/)(tests?|spec|__tests__)(/|\\.)", "\\.(test|spec)\\.\\w+$", "_test\\.\\w+$", "Test\\.Codeunit\\.al$"],
+      "words": ["assert", "expect\\(", "mock", "skip", "only\\("]
+    }
+  ]
+}

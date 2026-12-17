@@ -2,3 +2,4 @@ __pycache__/
 *.pyc
 /evals/**/workspace/
 /evals/**/results/
+/.tmp/

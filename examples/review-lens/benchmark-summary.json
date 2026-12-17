@@ -1,0 +1,79 @@
+{
+  "label": "claude-only/auto",
+  "providers": [
+    "claude"
+  ],
+  "verifier": "claude",
+  "profile": "auto",
+  "cases": [
+    "warehouse-defective",
+    "warehouse-healthy"
+  ],
+  "runs": 2,
+  "failedRuns": 0,
+  "incompleteRuns": 0,
+  "recall": 1,
+  "lenientRecall": 1,
+  "highSeverityRecall": 1,
+  "reproducedShare": 0,
+  "decisionsRaised": 1,
+  "falsePositivesPerHealthyRun": 8,
+  "seriousFalsePositives": 0,
+  "trapsFlagged": 0,
+  "unlistedFindings": 1,
+  "uniqueByProvider": {
+    "claude": 7
+  },
+  "byScenario": {
+    "concurrency": {
+      "defects": 1,
+      "recall": 1
+    },
+    "data-integrity": {
+      "defects": 1,
+      "recall": 1
+    },
+    "business-regression": {
+      "defects": 1,
+      "recall": 1
+    },
+    "compatibility": {
+      "defects": 1,
+      "recall": 1
+    },
+    "unchanged-code": {
+      "defects": 1,
+      "recall": 1
+    },
+    "human-decision": {
+      "defects": 1,
+      "recall": 1
+    },
+    "environment-blocked": {
+      "defects": 1,
+      "recall": 1
+    }
+  },
+  "bySeverity": {
+    "high": {
+      "defects": 4,
+      "recall": 1
+    },
+    "medium": {
+      "defects": 2,
+      "recall": 1
+    },
+    "critical": {
+      "defects": 1,
+      "recall": 1
+    }
+  },
+  "bySplit": {
+    "dev": {
+      "defects": 7,
+      "recall": 1
+    }
+  },
+  "costUsd": 5.55,
+  "durationMs": 823907
+}

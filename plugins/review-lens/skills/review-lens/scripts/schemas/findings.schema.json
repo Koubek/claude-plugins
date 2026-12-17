@@ -1,0 +1,306 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Review Lens findings",
+  "type": "object",
+  "properties": {
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "The consequence in one sentence, at most 150 characters."
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "critical",
+              "high",
+              "medium",
+              "low"
+            ]
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "correctness",
+              "business-logic",
+              "data-integrity",
+              "transactions",
+              "concurrency",
+              "idempotency",
+              "authorization",
+              "compatibility",
+              "migration",
+              "deployment",
+              "performance",
+              "error-handling",
+              "test-quality",
+              "other"
+            ]
+          },
+          "confidence": {
+            "type": "string",
+            "enum": [
+              "high",
+              "medium",
+              "low"
+            ],
+            "description": "How sure you are that the defect is real and reachable."
+          },
+          "impact": {
+            "type": "string",
+            "description": "Plain English: who is affected, how badly, how often; quantify when the code supports it."
+          },
+          "preconditions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "1-5 conditions that must hold for the failure."
+          },
+          "flow": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "2-8 short causal steps from trigger to observable failure."
+          },
+          "expected": {
+            "type": "string",
+            "description": "What should happen, per the intent or the previous behavior."
+          },
+          "actual": {
+            "type": "string",
+            "description": "What the changed code does instead."
+          },
+          "where": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string",
+                "description": "Repository-relative path, without before/ or after/."
+              },
+              "line": {
+                "type": "integer",
+                "description": "1-based line number in that file on that side."
+              },
+              "side": {
+                "type": "string",
+                "enum": [
+                  "head",
+                  "base"
+                ]
+              }
+            },
+            "required": [
+              "path",
+              "line",
+              "side"
+            ],
+            "additionalProperties": false
+          },
+          "related": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "description": "Repository-relative path."
+                },
+                "line": {
+                  "type": "integer"
+                },
+                "side": {
+                  "type": "string",
+                  "enum": [
+                    "head",
+                    "base"
+                  ]
+                },
+                "role": {
+                  "type": "string",
+                  "enum": [
+                    "caller",
+                    "consumer",
+                    "guard",
+                    "baseline",
+                    "contract",
+                    "config",
+                    "test",
+                    "related"
+                  ]
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Why this location matters, one short sentence."
+                }
+              },
+              "required": [
+                "path",
+                "line",
+                "side",
+                "role",
+                "note"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Up to 6 supporting locations: callers, guards, consumers, the baseline version."
+          },
+          "sequence": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "actors": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "2-5 participants."
+                  },
+                  "steps": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "from": {
+                          "type": "string"
+                        },
+                        "to": {
+                          "type": "string"
+                        },
+                        "label": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "from",
+                        "to",
+                        "label"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "description": "Ordered messages between actors."
+                  }
+                },
+                "required": [
+                  "actors",
+                  "steps"
+                ],
+                "additionalProperties": false
+              }
+            ],
+            "description": "Only for concurrency, retries, distributed or multi-step state: who does what in which order. Otherwise null."
+          },
+          "decision": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "question": {
+                    "type": "string",
+                    "description": "One concrete question only a person with business or operational knowledge can answer."
+                  },
+                  "owner": {
+                    "type": "string",
+                    "description": "The role that should decide."
+                  },
+                  "why": {
+                    "type": "string",
+                    "description": "What changes depending on the answer."
+                  },
+                  "options": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "answer": {
+                          "type": "string"
+                        },
+                        "consequence": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "answer",
+                        "consequence"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "description": "2-4 possible answers and what each implies for the fix."
+                  }
+                },
+                "required": [
+                  "question",
+                  "owner",
+                  "why",
+                  "options"
+                ],
+                "additionalProperties": false
+              }
+            ],
+            "description": "null unless the correct behavior depends on intent, policy, rollout or accepted risk that the code cannot settle."
+          },
+          "test": {
+            "type": "string",
+            "description": "A minimal discriminating reproduction against the real code: setup, input, steps, expected observable result. Never claim you ran it."
+          },
+          "fix": {
+            "type": "string",
+            "description": "A narrow suggested correction."
+          },
+          "uncertainty": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What you could not verify, or null."
+          }
+        },
+        "required": [
+          "title",
+          "severity",
+          "category",
+          "confidence",
+          "impact",
+          "preconditions",
+          "flow",
+          "expected",
+          "actual",
+          "where",
+          "related",
+          "sequence",
+          "decision",
+          "test",
+          "fix",
+          "uncertainty"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "gaps": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "What you could not verify or did not cover."
+    }
+  },
+  "required": [
+    "findings",
+    "gaps"
+  ],
+  "additionalProperties": false
+}
