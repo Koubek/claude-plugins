@@ -1,0 +1,12 @@
+{
+  "name": "koubek-plugins",
+  "interface": { "displayName": "Koubek plugins" },
+  "plugins": [
+    {
+      "name": "review-lens",
+      "source": { "source": "local", "path": "./plugins/review-lens" },
+      "policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" },
+      "category": "Developer Tools"
+    }
+  ]
+}

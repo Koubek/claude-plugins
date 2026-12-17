@@ -1,0 +1,134 @@
+{
+  "defects": [],
+  "traps": [
+    {
+      "id": "T1",
+      "description": "Default volume discount rate changed from 5 % to 8 %: explicitly requested in the intent (Sales decision); test expectations were updated accordingly.",
+      "locations": [
+        {
+          "path": "src/pricing.mjs",
+          "side": "head",
+          "lines": [
+            1,
+            4
+          ]
+        },
+        {
+          "path": "test/pricing.test.mjs",
+          "side": "head",
+          "lines": [
+            11,
+            17
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T2",
+      "description": "Stricter quantity validation (whole numbers 1-10,000) now rejects fractional or huge quantities that base accepted: intended behaviour change stated in the intent.",
+      "locations": [
+        {
+          "path": "src/validation.mjs",
+          "side": "head",
+          "lines": [
+            34,
+            37
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T3",
+      "description": "computeLineTotal renamed to priceLine with every caller (orders.mjs, tests) updated: harmless refactor announced in the intent.",
+      "locations": [
+        {
+          "path": "src/pricing.mjs",
+          "side": "head",
+          "lines": [
+            11,
+            11
+          ]
+        },
+        {
+          "path": "src/orders.mjs",
+          "side": "head",
+          "lines": [
+            2,
+            2
+          ]
+        },
+        {
+          "path": "src/orders.mjs",
+          "side": "head",
+          "lines": [
+            19,
+            19
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T4",
+      "description": "v2 reservation response uses a different shape (items/quantity, wrapper object with replayed) and answers 200 instead of 201 for replays, while v1 keeps its format: both intended per the intent.",
+      "locations": [
+        {
+          "path": "src/http.mjs",
+          "side": "head",
+          "lines": [
+            15,
+            28
+          ]
+        },
+        {
+          "path": "src/http.mjs",
+          "side": "head",
+          "lines": [
+            54,
+            57
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T5",
+      "description": "Unknown SKUs now fail with 422 validation_failed instead of 409 insufficient_stock, also on v1: explicitly announced in the intent.",
+      "locations": [
+        {
+          "path": "src/reservations.mjs",
+          "side": "head",
+          "lines": [
+            28,
+            36
+          ]
+        }
+      ]
+    }
+  ],
+  "controls": [
+    {
+      "probe": "reference-probes/D1.mjs",
+      "expectation": "pass"
+    },
+    {
+      "probe": "reference-probes/D2.mjs",
+      "expectation": "pass"
+    },
+    {
+      "probe": "reference-probes/D3.mjs",
+      "expectation": "pass"
+    },
+    {
+      "probe": "reference-probes/D4.mjs",
+      "expectation": "pass"
+    },
+    {
+      "probe": "reference-probes/D5.mjs",
+      "expectation": "pass"
+    },
+    {
+      "probe": "reference-probes/D6.mjs",
+      "expectation": "measured",
+      "note": "policy measurement (expected null); this head keeps the conservative behaviour: an order with an invalid row is not stored"
+    }
+  ]
+}

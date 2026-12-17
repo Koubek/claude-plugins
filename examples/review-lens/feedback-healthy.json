@@ -1,0 +1,226 @@
+{
+  "schema": "review-lens/feedback-v2",
+  "reviewId": "2df5ca2a-8424-49e1-808b-91011d34facb",
+  "exportedAt": "2026-12-17T14:31:07.301Z",
+  "sanitized": false,
+  "review": {
+    "toolVersion": "1.0.0",
+    "profile": "deep",
+    "tier": null,
+    "targetKind": "range",
+    "outcome": "complete",
+    "changedFiles": 18,
+    "changedLines": 333,
+    "title": "Warehouse service: batch order import and reservation API v2",
+    "passes": [
+      {
+        "kind": "discovery",
+        "provider": "claude",
+        "model": "claude-opus-5-5",
+        "effort": null,
+        "ok": true,
+        "durationMs": 74040,
+        "costUsd": 0.4546
+      },
+      {
+        "kind": "discovery",
+        "provider": "claude",
+        "model": "claude-opus-5-5",
+        "effort": null,
+        "ok": true,
+        "durationMs": 93529,
+        "costUsd": 0.4222
+      },
+      {
+        "kind": "adversarial",
+        "provider": "claude",
+        "model": "claude-opus-5-5",
+        "effort": null,
+        "ok": true,
+        "durationMs": 99501,
+        "costUsd": 0.6069
+      },
+      {
+        "kind": "follow-up",
+        "provider": "claude",
+        "model": "claude-opus-5-5",
+        "effort": null,
+        "ok": true,
+        "durationMs": 117994,
+        "costUsd": 0.6864
+      },
+      {
+        "kind": "verification",
+        "provider": "claude",
+        "model": "claude-opus-5-5",
+        "effort": null,
+        "ok": true,
+        "durationMs": 41949,
+        "costUsd": 0.3539
+      }
+    ]
+  },
+  "issues": [
+    {
+      "id": "RL-05",
+      "caseHash": "ea446748ebff66dd06f1fcf7916deac43bc56e79580d40eb1f2cba86571b4aee",
+      "title": "Re-uploading an import file no longer retries orders that were stored as 'rejected' for lack of stock, so they stay rejected without any notice",
+      "severity": "medium",
+      "category": "business-logic",
+      "sources": [
+        "claude"
+      ],
+      "stages": [
+        "adversarial"
+      ],
+      "evidence": "untested",
+      "disposition": "intentional",
+      "attention": true,
+      "outcome": "intentional",
+      "correctedSeverity": null,
+      "duplicateOf": null,
+      "note": "The intent says existing orders are skipped on re-upload."
+    },
+    {
+      "id": "RL-07",
+      "caseHash": "6c396d4dd89178fdd99c8fc3f97f30c7a764bb7a9c6eca4ea56c0dcebbd88ee0",
+      "title": "order.placed events with an unknown SKU or an invalid line are never stored and are released for redelivery again and again",
+      "severity": "medium",
+      "category": "error-handling",
+      "sources": [
+        "claude"
+      ],
+      "stages": [
+        "adversarial"
+      ],
+      "evidence": "untested",
+      "disposition": "unresolved",
+      "attention": true,
+      "outcome": "unsure",
+      "correctedSeverity": null,
+      "duplicateOf": null,
+      "note": "Redelivery of permanently invalid events predates this change for other event types."
+    },
+    {
+      "id": "RL-02",
+      "caseHash": "81c8bfb7c100abee80cf8ff57aa187931f4786807d0217dd7e1415bb732a0d1b",
+      "title": "order.placed events overwrite an existing order (e.g. cancelled) and mark it 'reserved' with no stock held",
+      "severity": "medium",
+      "category": "data-integrity",
+      "sources": [
+        "claude"
+      ],
+      "stages": [
+        "discovery"
+      ],
+      "evidence": "untested",
+      "disposition": "confirmed",
+      "attention": false,
+      "outcome": "unsure",
+      "correctedSeverity": null,
+      "duplicateOf": null,
+      "note": "Plausible; not checked with a probe."
+    },
+    {
+      "id": "RL-03",
+      "caseHash": "36d869ed885b8d00dba1e7b79d8168801825afdd1599a9ee6d32129ae4396c55",
+      "title": "Concurrent v2 requests with the same idempotency key both get 201 with replayed:false, which breaks the replay contract",
+      "severity": "medium",
+      "category": "idempotency",
+      "sources": [
+        "claude"
+      ],
+      "stages": [
+        "discovery"
+      ],
+      "evidence": "untested",
+      "disposition": "confirmed",
+      "attention": false,
+      "outcome": "duplicate",
+      "correctedSeverity": null,
+      "duplicateOf": "RL-01",
+      "note": "Same root cause as RL-01."
+    },
+    {
+      "id": "RL-04",
+      "caseHash": "1267ace107d10302a6381deae8800c119f5deb0106b5606de1c68ccddb2307b3",
+      "title": "order.placed events overwrite an existing order without checking first, so a cancelled or fulfilled order can flip back to 'reserved'",
+      "severity": "medium",
+      "category": "data-integrity",
+      "sources": [
+        "claude"
+      ],
+      "stages": [
+        "discovery"
+      ],
+      "evidence": "untested",
+      "disposition": "confirmed",
+      "attention": false,
+      "outcome": "duplicate",
+      "correctedSeverity": null,
+      "duplicateOf": "RL-02",
+      "note": "Same root cause as RL-02."
+    },
+    {
+      "id": "RL-08",
+      "caseHash": "3af55088c0eebd038e60367fc9c7fb5420f3d4678ca249f271020a70c417a730",
+      "title": "Parallel line reservation lets two competing orders block each other, so both are rejected even though stock was enough for one",
+      "severity": "medium",
+      "category": "concurrency",
+      "sources": [
+        "claude"
+      ],
+      "stages": [
+        "follow-up"
+      ],
+      "evidence": "untested",
+      "disposition": "confirmed",
+      "attention": false,
+      "outcome": "unsure",
+      "correctedSeverity": null,
+      "duplicateOf": null,
+      "note": "Needs a concurrency probe against Postgres; not run."
+    },
+    {
+      "id": "RL-01",
+      "caseHash": "7370ac44590b6ebc5537693182f8b95dc04519c20ba72d2e28b4c2a81d71d9bd",
+      "title": "Concurrent duplicate v2 requests both get 201 with replayed:false instead of 200 replayed:true",
+      "severity": "low",
+      "category": "idempotency",
+      "sources": [
+        "claude"
+      ],
+      "stages": [
+        "discovery"
+      ],
+      "evidence": "failing",
+      "disposition": "confirmed",
+      "attention": false,
+      "outcome": "confirmed",
+      "correctedSeverity": null,
+      "duplicateOf": null,
+      "note": "Reproduced by a probe (failing, no baseline: v2 is new): both concurrent calls report replayed:false."
+    },
+    {
+      "id": "RL-06",
+      "caseHash": "2e54223210d289df80786a81abf79d11c565c8f54e47e6e58a92d47e65febd83",
+      "title": "The new 10,000 quantity cap is bypassed when the same SKU appears on several lines, because lines are merged after each one is validated",
+      "severity": "low",
+      "category": "correctness",
+      "sources": [
+        "claude"
+      ],
+      "stages": [
+        "adversarial"
+      ],
+      "evidence": "failing",
+      "disposition": "confirmed",
+      "attention": false,
+      "outcome": "incorrect-severity",
+      "correctedSeverity": "medium",
+      "duplicateOf": null,
+      "note": "Reproduced: 6000 + 6000 is accepted as 12000. Breaks a stated rule (intent item 5), so medium rather than low."
+    }
+  ],
+  "misses": []
+}

@@ -1,0 +1,17 @@
+{
+  "name": "warehouse-service",
+  "version": "1.5.0",
+  "private": true,
+  "description": "Stock, reservations, order import and pick lists for the warehouse team",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node src/main.mjs",
+    "test": "node --test"
+  },
+  "optionalDependencies": {
+    "pg": "^8.13.1"
+  }
+}

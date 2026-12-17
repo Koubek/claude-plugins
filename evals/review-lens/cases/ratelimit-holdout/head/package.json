@@ -1,0 +1,14 @@
+{
+  "name": "tenant-ratelimit",
+  "version": "0.8.0",
+  "private": true,
+  "description": "Per-tenant token-bucket rate limiting behind the API gateway",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node src/server.mjs",
+    "test": "node --test"
+  }
+}

@@ -1,0 +1,1503 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-8kRJEzzDTj1eAaWhhstrK2HKn0sOiGL45PwM1E0ngjw='; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; connect-src 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Move refunds to delivery events · Review Lens</title>
+<style>/* Review Lens report. Light and dark themes via variables; layout: queue + finding on wide screens, stacked on phones. */
+:root {
+  color-scheme: light dark;
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  --bg: #f5f6f8;
+  --surface: #ffffff;
+  --surface-2: #f0f2f5;
+  --border: #dde1e7;
+  --border-strong: #c3c9d2;
+  --text: #1a1f26;
+  --muted: #5a6472;
+  --accent: #2456c4;
+  --accent-soft: #e8eefb;
+  --focus: #1f6feb;
+  --ok: #1d7a46;
+  --bad: #b3261e;
+  --sev-critical: #a8201a;
+  --sev-critical-bg: #fde8e7;
+  --sev-high: #b93d0c;
+  --sev-high-bg: #fdeee5;
+  --sev-medium: #8a5a00;
+  --sev-medium-bg: #fbf1d9;
+  --sev-low: #4b5563;
+  --sev-low-bg: #eceef1;
+  --warn-bg: #fff6e0;
+  --warn-border: #e6b445;
+  --warn-text: #6b4600;
+  --danger-bg: #fdecec;
+  --danger-border: #e0645f;
+  --danger-text: #7f1d1a;
+  --neutral-bg: #edf1f7;
+  --neutral-border: #b9c4d4;
+  --decision: #5b2bbf;
+  --decision-bg: #f4effe;
+  --decision-border: #c7b4f2;
+  --code-bg: #f7f8fa;
+  --code-hl: #fff3c4;
+  --code-hl-bar: #d9a400;
+  --expected-bg: #eaf6ef;
+  --actual-bg: #fdeeee;
+  --radius: 10px;
+  --shadow: 0 1px 2px rgba(16, 24, 40, 0.06), 0 1px 3px rgba(16, 24, 40, 0.08);
+  --topbar: 56px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f1216;
+    --surface: #171b21;
+    --surface-2: #1e232b;
+    --border: #2c333d;
+    --border-strong: #404956;
+    --text: #e5e8ec;
+    --muted: #9aa4b1;
+    --accent: #7fa7ff;
+    --accent-soft: #1d2a45;
+    --focus: #6ea2ff;
+    --ok: #5cc98a;
+    --bad: #ff8a80;
+    --sev-critical: #ff8f87;
+    --sev-critical-bg: #3d1715;
+    --sev-high: #ffa070;
+    --sev-high-bg: #3a2113;
+    --sev-medium: #f0c060;
+    --sev-medium-bg: #33290f;
+    --sev-low: #b4bcc8;
+    --sev-low-bg: #262c35;
+    --warn-bg: #2e2510;
+    --warn-border: #8a6a1d;
+    --warn-text: #f3d48a;
+    --danger-bg: #351717;
+    --danger-border: #9b3b37;
+    --danger-text: #ffc2bd;
+    --neutral-bg: #1b2230;
+    --neutral-border: #3a4659;
+    --decision: #c4a8ff;
+    --decision-bg: #241c3a;
+    --decision-border: #4d3c80;
+    --code-bg: #12161b;
+    --code-hl: #3a3216;
+    --code-hl-bar: #d9a400;
+    --expected-bg: #14291d;
+    --actual-bg: #321818;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  }
+}
+
+/* ---- base ---- */
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.55 var(--font); }
+h1, h2, h3, h4, h5 { line-height: 1.3; margin: 0; }
+p { margin: 0.4em 0; }
+a { color: var(--accent); }
+code, pre, kbd, .mono { font-family: var(--mono); font-size: 0.86em; }
+.mono { overflow-wrap: anywhere; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.skip { position: absolute; left: 8px; top: -40px; z-index: 50; background: var(--surface); padding: 6px 10px; border-radius: 6px; }
+.skip:focus { top: 8px; }
+.muted { color: var(--muted); }
+.small { font-size: 0.85em; }
+.ok { color: var(--ok); font-weight: 600; }
+.bad { color: var(--bad); font-weight: 600; }
+.err { color: var(--danger-text); overflow-wrap: anywhere; }
+[hidden] { display: none !important; }
+.icon { width: 1.1em; height: 1.1em; fill: currentColor; flex: none; vertical-align: -0.18em; }
+kbd { border: 1px solid var(--border-strong); border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; background: var(--surface); }
+.noscript { max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+
+/* ---- buttons and controls ---- */
+.btn { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; padding: 6px 12px; border: 1px solid var(--border-strong); border-radius: 8px;
+  background: var(--surface); color: var(--text); font: inherit; font-size: 0.92rem; font-weight: 500; cursor: pointer; text-decoration: none; white-space: nowrap; }
+.btn:hover:not(:disabled) { background: var(--surface-2); }
+.btn:disabled { opacity: 0.45; cursor: default; }
+.btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn-primary:hover:not(:disabled) { background: var(--accent); filter: brightness(1.08); }
+@media (prefers-color-scheme: dark) { .btn-primary { color: #0b1220; } }
+.btn-quiet { border-color: transparent; background: transparent; color: var(--accent); padding-left: 0; }
+.linkish { background: none; border: 0; padding: 0; font: inherit; color: var(--accent); text-decoration: underline; cursor: pointer; }
+.linkish.danger { color: var(--bad); }
+select, input[type=text], textarea { font: inherit; font-size: 0.92rem; color: var(--text); background: var(--surface); border: 1px solid var(--border-strong); border-radius: 8px; padding: 7px 9px; max-width: 100%; }
+textarea { width: 100%; resize: vertical; }
+
+/* ---- top bar ---- */
+.topbar { display: flex; align-items: center; gap: 14px; min-height: var(--topbar); padding: 8px 20px; background: var(--surface); border-bottom: 1px solid var(--border); z-index: 20; }
+.brand { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; color: var(--text); text-decoration: none; white-space: nowrap; }
+.brand-mark { width: 22px; height: 22px; border-radius: 50%; border: 5px solid var(--accent); box-shadow: inset 0 0 0 3px var(--surface), inset 0 0 0 10px var(--accent-soft); }
+.top-title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+.sample { display: inline-block; padding: 2px 10px; border-radius: 999px; background: var(--decision-bg); color: var(--decision); border: 1px dashed var(--decision); font-size: 0.78rem; font-weight: 700; letter-spacing: 0.02em; white-space: nowrap; }
+.top-actions { display: flex; align-items: center; gap: 10px; flex: none; }
+.progress { display: grid; grid-template-columns: auto; justify-items: end; font-size: 0.85rem; line-height: 1.25; }
+.progress-text { font-weight: 600; }
+.progress-bar { width: 120px; height: 4px; border-radius: 2px; background: var(--surface-2); overflow: hidden; margin-bottom: 2px; }
+.progress-bar > span { display: block; height: 100%; width: 0; background: var(--accent); transition: width 0.2s; }
+.save-state { color: var(--muted); font-size: 0.78rem; }
+.save-state.pending { color: var(--warn-text); }
+.shortl { display: none; }
+.menu { position: relative; }
+.menu > summary { list-style: none; }
+.menu > summary::-webkit-details-marker { display: none; }
+.menu > summary::after { content: "▾"; margin-left: 4px; font-size: 0.8em; }
+.menu-list { position: absolute; right: 0; top: calc(100% + 6px); min-width: 280px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18); padding: 6px; z-index: 30; }
+.menu-item { display: grid; width: 100%; text-align: left; gap: 1px; padding: 8px 10px; border: 0; border-radius: 6px; background: none; color: var(--text); font: inherit; cursor: pointer; }
+.menu-item:hover { background: var(--surface-2); }
+.menu-item small { color: var(--muted); }
+
+/* ---- layout ---- */
+.layout { display: grid; grid-template-columns: 300px minmax(0, 1fr); align-items: start; }
+.sidebar { position: sticky; top: var(--topbar); height: calc(100vh - var(--topbar)); overflow-y: auto; background: var(--surface); border-right: 1px solid var(--border); padding: 14px 12px 24px; }
+main { min-width: 0; padding: 24px 32px 72px; outline: none; }
+.topbar { position: sticky; top: 0; }
+.queue-toggle { display: none; }
+
+/* ---- queue ---- */
+.overview-link { display: flex; align-items: center; justify-content: space-between; padding: 9px 12px; border-radius: 8px; font-weight: 600; color: var(--text); text-decoration: none; }
+.overview-link:hover { background: var(--surface-2); }
+body:not(:has(.finding-view)) .overview-link { background: var(--accent-soft); }
+.dot { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); }
+.dot.out-incomplete { background: var(--warn-border); }
+.dot.out-failed { background: var(--danger-border); }
+.filters { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 4px 10px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); font: inherit; font-size: 0.82rem; cursor: pointer; }
+.chip:hover:not(:disabled) { background: var(--surface-2); }
+.chip[aria-pressed="true"] { background: var(--text); border-color: var(--text); color: var(--surface); }
+.chip:disabled { opacity: 0.4; cursor: default; }
+.chip-n { font-weight: 700; font-size: 0.78rem; opacity: 0.8; }
+.ev-select { width: 100%; font-size: 0.85rem; padding: 5px 8px; }
+.q-group { margin-top: 12px; }
+.q-head { display: flex; justify-content: space-between; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); padding: 4px 12px; }
+.q-head.sev-critical { color: var(--sev-critical); }
+.q-head.sev-high { color: var(--sev-high); }
+.q-head.sev-medium { color: var(--sev-medium); }
+.queue ul { list-style: none; margin: 0; padding: 0; }
+.qi { position: relative; display: grid; gap: 3px; margin: 2px 0; padding: 8px 10px 9px 14px; border-radius: 8px; color: var(--text); text-decoration: none; border: 1px solid transparent; }
+.qi::before { content: ""; position: absolute; left: 4px; top: 9px; bottom: 9px; width: 3px; border-radius: 2px; background: var(--sev-low); }
+.qi.sev-critical::before { background: var(--sev-critical); }
+.qi.sev-high::before { background: var(--sev-high); }
+.qi.sev-medium::before { background: var(--sev-medium); }
+.qi:hover { background: var(--surface-2); }
+.qi[aria-current="true"] { background: var(--accent-soft); border-color: var(--accent); }
+.qi-top { display: flex; align-items: center; gap: 6px; font-size: 0.78rem; color: var(--muted); }
+.qi-id { font-family: var(--mono); font-weight: 600; }
+.qi-attn { display: inline-flex; color: var(--decision); }
+.qi-rated { margin-left: auto; display: inline-flex; align-items: center; gap: 2px; color: var(--ok); font-weight: 600; }
+.qi-title { font-size: 0.9rem; font-weight: 500; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.qi-badges { display: flex; flex-wrap: wrap; gap: 4px; }
+.qi-badges .badge { font-size: 0.72rem; padding: 0 7px; }
+.q-empty { padding: 12px; color: var(--muted); }
+.keys { margin: 18px 12px 0; font-size: 0.75rem; color: var(--muted); }
+
+/* ---- badges ---- */
+.badges { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 4px; }
+.badge { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 999px; font-size: 0.82rem; font-weight: 600; border: 1px solid transparent; white-space: nowrap; line-height: 1.6; }
+.badge-k { font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; opacity: 0.75; }
+.badge.sev { color: var(--sev-low); background: var(--sev-low-bg); }
+.badge.sev-critical { color: var(--sev-critical); background: var(--sev-critical-bg); }
+.badge.sev-high { color: var(--sev-high); background: var(--sev-high-bg); }
+.badge.sev-medium { color: var(--sev-medium); background: var(--sev-medium-bg); }
+.badge.ev { background: var(--surface); border-color: var(--border-strong); color: var(--text); }
+.ev-dot { width: 9px; height: 9px; border-radius: 50%; border: 2px solid currentColor; flex: none; display: inline-block; }
+.ev-reproduced .ev-dot, .ev-failing .ev-dot { background: currentColor; }
+.ev-reproduced, .ev-failing { --evc: var(--accent); }
+.badge.ev-reproduced, .badge.ev-failing { color: var(--accent); border-color: var(--accent); }
+.badge.ev-measured { color: var(--decision); border-color: var(--decision-border); }
+.ev-measured .ev-dot { border-radius: 2px; transform: rotate(45deg) scale(0.85); background: currentColor; }
+.ev-observed .ev-dot { background: linear-gradient(90deg, currentColor 50%, transparent 50%); }
+.badge.ev-inconclusive { color: var(--warn-text); border-color: var(--warn-border); border-style: dashed; }
+.badge.ev-untested { color: var(--muted); border-style: dashed; }
+.ev-untested .ev-dot { border-style: dotted; }
+.badge.vd { background: var(--surface-2); color: var(--text); }
+.badge.vd-confirmed { color: var(--ok); }
+.badge.vd-disputed { color: var(--muted); text-decoration: line-through; text-decoration-thickness: 1px; }
+.badge.vd-contested { background: var(--danger-bg); color: var(--danger-text); }
+.badge.vd-unresolved { color: var(--warn-text); }
+.badge.vd-unverified { color: var(--muted); border: 1px dashed var(--border-strong); background: transparent; }
+.badge.plain { background: transparent; border-color: var(--border); color: var(--muted); font-weight: 500; }
+
+/* ---- banners and notices ---- */
+.banner { display: flex; gap: 12px; padding: 14px 16px; border-radius: var(--radius); border: 1px solid var(--neutral-border); background: var(--neutral-bg); margin: 16px 0; }
+.banner > .icon { width: 22px; height: 22px; margin-top: 2px; }
+.banner.warn { background: var(--warn-bg); border-color: var(--warn-border); color: var(--warn-text); }
+.banner.danger { background: var(--danger-bg); border-color: var(--danger-border); color: var(--danger-text); }
+.banner-title { font-weight: 700; font-size: 1.05rem; margin-top: 0; }
+.banner-list h3 { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em; margin-top: 10px; }
+.banner ul { margin: 4px 0 0; padding-left: 20px; }
+.banner li { overflow-wrap: anywhere; }
+.notice { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border-radius: 8px; background: var(--neutral-bg); border: 1px solid var(--neutral-border); margin: 10px 0; }
+.notice.warn { background: var(--warn-bg); border-color: var(--warn-border); color: var(--warn-text); }
+.notice.contested { background: var(--danger-bg); border-color: var(--danger-border); color: var(--danger-text); }
+.notice .icon { margin-top: 3px; }
+
+/* ---- overview ---- */
+.overview { max-width: 1040px; }
+.ov-head h1 { font-size: 1.75rem; overflow-wrap: anywhere; margin: 4px 0 2px; }
+.eyebrow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0; font-size: 0.8rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+.meta { color: var(--muted); font-size: 0.88rem; margin: 2px 0 12px; }
+.intent { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 16px; }
+.label { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 700; margin: 16px 0 6px; }
+.intent .label { margin-top: 0; }
+.intent-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.intent-text.clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.ov-sec { margin-top: 36px; }
+.ov-sec > h2 { font-size: 1.25rem; display: flex; align-items: center; gap: 10px; }
+.count { display: inline-grid; place-items: center; min-width: 26px; height: 26px; padding: 0 8px; border-radius: 999px; background: var(--surface-2); font-size: 0.85rem; }
+.lede { color: var(--muted); max-width: 72ch; margin: 6px 0 14px; }
+.decisions > h2 { color: var(--decision); }
+.decisions .count { background: var(--decision-bg); color: var(--decision); }
+.decision-grid { display: grid; gap: 16px; }
+.decision { background: var(--decision-bg); border: 1px solid var(--decision-border); border-left: 5px solid var(--decision); border-radius: var(--radius); padding: 16px 20px; margin: 16px 0; }
+.decision-grid .decision { margin: 0; }
+.decision-k { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; color: var(--decision); font-size: 0.85rem; font-weight: 700; }
+.decision-ref { color: var(--decision); text-decoration: none; overflow-wrap: anywhere; }
+.decision-ref:hover { text-decoration: underline; }
+.decision-q { font-size: 1.3rem; font-weight: 700; overflow-wrap: anywhere; margin-bottom: 10px; }
+.decision-meta { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 4px 24px; }
+.decision h4 { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--decision); margin-top: 8px; }
+.decision p { overflow-wrap: anywhere; margin-top: 2px; }
+.options { list-style: none; padding: 0; margin: 6px 0 4px; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; }
+.options li { background: var(--surface); border: 1px solid var(--decision-border); border-radius: 8px; padding: 10px 12px; display: grid; gap: 4px; align-content: start; }
+.opt-a { font-weight: 700; overflow-wrap: anywhere; }
+.opt-c { color: var(--muted); overflow-wrap: anywhere; }
+.opt-c::before { content: "→ "; }
+.link-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.link-list li { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 14px; }
+.link-list a { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; text-decoration: none; color: var(--text); font-weight: 600; }
+.link-list a:hover .ll-title { text-decoration: underline; }
+.link-list p { margin: 2px 0 0; font-size: 0.9rem; }
+.ll-id { font-family: var(--mono); font-size: 0.85em; color: var(--muted); }
+.ll-title { overflow-wrap: anywhere; }
+.tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.tiles.small { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
+.tile { display: grid; justify-items: start; gap: 0; padding: 10px 14px; border: 1px solid var(--border); border-top: 4px solid var(--border-strong); border-radius: var(--radius); background: var(--surface); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.tile:hover:not(:disabled) { border-color: var(--accent); }
+.tile:disabled { cursor: default; opacity: 0.55; }
+.tile-n { font-size: 1.6rem; font-weight: 700; line-height: 1.2; }
+.tiles.small .tile-n { font-size: 1.25rem; }
+.tile-l { font-size: 0.85rem; color: var(--muted); }
+.tile.sev-critical { border-top-color: var(--sev-critical); }
+.tile.sev-high { border-top-color: var(--sev-high); }
+.tile.sev-medium { border-top-color: var(--sev-medium); }
+.tile.sev-low { border-top-color: var(--sev-low); }
+.tile.ev-reproduced, .tile.ev-failing { border-top-color: var(--accent); }
+.tile.ev-measured { border-top-color: var(--decision); }
+.tile.ev-inconclusive { border-top-color: var(--warn-border); border-top-style: dashed; }
+.tile.ev-untested { border-top-style: dashed; }
+.inline-stats { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.carried { margin-top: 12px; }
+.carried h3 { font-size: 0.95rem; margin-bottom: 6px; }
+.carried-ok h3 { color: var(--ok); }
+.carried-bad h3 { color: var(--bad); }
+.rows { list-style: none; padding: 0; margin: 0; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.rows > li { padding: 10px 14px; border-top: 1px solid var(--border); }
+.rows > li:first-child { border-top: 0; }
+.row-main { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; font-weight: 600; overflow-wrap: anywhere; }
+.row-main .linkish { margin-left: auto; font-weight: 500; }
+.row-sub { color: var(--muted); font-size: 0.88rem; overflow-wrap: anywhere; margin-top: 2px; }
+.bullets { margin: 4px 0; padding-left: 20px; }
+.bullets li { overflow-wrap: anywhere; margin: 2px 0; }
+.two-col { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; align-items: start; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 18px; min-width: 0; }
+.card h3 { font-size: 1rem; margin-bottom: 8px; }
+.card h4 { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 14px 0 4px; }
+.kv { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 16px; margin: 0; }
+.kv dt { color: var(--muted); }
+.kv dd { margin: 0; overflow-wrap: anywhere; min-width: 0; }
+.sha { background: var(--surface-2); padding: 1px 6px; border-radius: 4px; }
+.ref { margin-left: 8px; color: var(--muted); overflow-wrap: anywhere; }
+.copy { margin-left: 8px; font: inherit; font-size: 0.78rem; padding: 1px 8px; border-radius: 6px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); cursor: pointer; }
+.chips-static { list-style: none; padding: 0; margin: 4px 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.chips-static li { padding: 2px 10px; border-radius: 999px; background: var(--surface-2); font-size: 0.85rem; }
+.areas { list-style: none; padding: 0; margin: 0; }
+.areas summary { cursor: pointer; }
+.files { margin-top: 16px; }
+.files > summary, .probe > summary { cursor: pointer; font-weight: 600; display: flex; gap: 12px; align-items: center; }
+.file-list { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 2px; }
+.file-list li { display: flex; gap: 10px; align-items: baseline; padding: 3px 0; border-top: 1px dashed var(--border); }
+.file-list li .mono { flex: 1 1 auto; min-width: 0; }
+.plus { color: var(--ok); font-family: var(--mono); font-size: 0.85em; }
+.minus { color: var(--bad); font-family: var(--mono); font-size: 0.85em; }
+.providers { list-style: none; padding: 0; margin: 0 0 14px; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+.providers p { margin: 2px 0; font-size: 0.9rem; }
+.table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: 0.88rem; }
+th, td { padding: 8px 12px; text-align: left; vertical-align: top; border-top: 1px solid var(--border); }
+th { border-top: 0; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); white-space: nowrap; }
+td.n { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+tr.failed { background: var(--danger-bg); }
+table.passes { min-width: 760px; }
+td .ok, td .bad { white-space: nowrap; }
+td .err { max-width: 34ch; }
+
+/* ---- finding ---- */
+.fnav { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.fnav-pos { margin: 0; text-align: center; }
+.jump-rate { margin-left: 10px; font-size: 0.88rem; }
+.finding-grid { display: grid; gap: 28px; align-items: start; }
+.finding { min-width: 0; container-type: inline-size; }
+.f-title { font-size: 1.6rem; overflow-wrap: anywhere; margin-top: 4px; }
+.impact { font-size: 1.12rem; line-height: 1.55; margin: 14px 0; max-width: 75ch; overflow-wrap: anywhere; }
+.ev-line { padding: 10px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; overflow-wrap: anywhere; }
+.ev-line .ev-dot { margin-right: 8px; vertical-align: 0; }
+.ev-line.ev-reproduced, .ev-line.ev-failing { color: var(--text); }
+.ev-line.ev-reproduced .ev-dot, .ev-line.ev-failing .ev-dot { color: var(--accent); }
+.ev-line.ev-inconclusive { border-color: var(--warn-border); border-style: dashed; }
+.ev-line.ev-untested { border-style: dashed; }
+.where { color: var(--muted); font-size: 0.9rem; overflow-wrap: anywhere; }
+.sec { margin-top: 12px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+.sec > summary { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; padding: 14px 18px; cursor: pointer; list-style: none; border-radius: var(--radius); }
+.sec > summary::-webkit-details-marker { display: none; }
+.sec > summary::before { content: ""; width: 8px; height: 8px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(-45deg); transition: transform 0.15s; align-self: center; }
+.sec[open] > summary::before { transform: rotate(45deg); }
+.sec > summary:hover { background: var(--surface-2); }
+.sec > summary h2 { font-size: 1.05rem; }
+.hint { color: var(--muted); font-size: 0.85rem; overflow-wrap: anywhere; }
+.sec-body { padding: 4px 18px 18px; min-width: 0; }
+.sec-body > .label:first-child { margin-top: 4px; }
+.timeline { list-style: none; counter-reset: step; padding: 0; margin: 4px 0; }
+.timeline li { counter-increment: step; position: relative; padding: 2px 0 14px 40px; overflow-wrap: anywhere; }
+.timeline li::before { content: counter(step); position: absolute; left: 0; top: 0; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); font-weight: 700; font-size: 0.85rem; }
+.timeline li::after { content: ""; position: absolute; left: 12px; top: 28px; bottom: 0; width: 2px; background: var(--border); }
+.timeline li:last-child::after { display: none; }
+.timeline li:last-child::before { background: var(--sev-critical-bg); color: var(--sev-critical); }
+.compare { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-top: 16px; }
+.cmp { border-radius: 8px; padding: 10px 14px; overflow-wrap: anywhere; }
+.cmp h3 { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; }
+.cmp.expected { background: var(--expected-bg); }
+.cmp.expected h3 { color: var(--ok); }
+.cmp.actual { background: var(--actual-bg); }
+.cmp.actual h3 { color: var(--bad); }
+.seq-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; background: var(--code-bg); padding: 4px; }
+.seq { display: block; font-family: var(--font); }
+.seq-life { stroke: var(--border-strong); stroke-dasharray: 4 4; }
+.seq-actor { fill: var(--surface); stroke: var(--border-strong); }
+.seq-actor-t { fill: var(--text); font-size: 13px; font-weight: 600; }
+.seq-msg { stroke: var(--accent); stroke-width: 1.6; fill: none; }
+.seq-msg.last { stroke: var(--bad); }
+.seq-head { fill: var(--accent); }
+.seq-label { fill: var(--text); font-size: 12px; }
+.seq-hint:not(.wide) { display: none; }
+
+/* code */
+.tabs { display: flex; gap: 4px; overflow-x: auto; border-bottom: 1px solid var(--border); margin-bottom: 10px; }
+.tab { display: inline-flex; align-items: baseline; gap: 6px; padding: 8px 12px; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--muted); font: inherit; font-size: 0.88rem; cursor: pointer; white-space: nowrap; }
+.tab[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); font-weight: 600; }
+.tab:hover { color: var(--text); }
+.tab-role { font-weight: 600; }
+.tab-loc { font-family: var(--mono); font-size: 0.85em; }
+.tab-base { font-size: 0.72rem; padding: 0 6px; border-radius: 4px; background: var(--warn-bg); color: var(--warn-text); border: 1px solid var(--warn-border); }
+.tab.is-error .tab-loc { text-decoration: line-through; }
+.x-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; font-size: 0.88rem; }
+.role { font-weight: 700; }
+.side { font-size: 0.75rem; padding: 0 8px; border-radius: 999px; border: 1px solid var(--border-strong); color: var(--muted); }
+.side-base { background: var(--warn-bg); border-color: var(--warn-border); color: var(--warn-text); font-weight: 600; }
+.x-note { color: var(--muted); font-size: 0.9rem; margin-top: 8px; overflow-wrap: anywhere; }
+.split { display: grid; gap: 12px; }
+.split > div { min-width: 0; }
+@container (min-width: 700px) { .split { grid-template-columns: 1fr 1fr; } }
+pre.code { margin: 0; background: var(--code-bg); border: 1px solid var(--border); border-radius: 8px; overflow: auto; padding: 8px 0; max-height: 460px; font-size: 0.82rem; line-height: 1.55; tab-size: 4; }
+pre.code code { font-size: 1em; display: block; min-width: max-content; }
+.cl { display: block; padding-right: 16px; }
+.ln { display: inline-block; width: 3.4em; padding-right: 1em; text-align: right; color: var(--muted); user-select: none; opacity: 0.75; }
+.cl.hl { background: var(--code-hl); box-shadow: inset 3px 0 0 var(--code-hl-bar); }
+.cl.hl .ln { color: var(--text); opacity: 1; font-weight: 700; }
+.probe-src { padding: 10px 14px; white-space: pre; }
+
+/* evidence */
+.explain { max-width: 75ch; }
+.hypothesis { border: 1px dashed var(--border-strong); border-radius: 8px; padding: 10px 14px; margin: 12px 0; }
+.hypothesis h3 { font-size: 0.95rem; }
+.runs { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; margin: 14px 0; }
+.runs.is-stale { opacity: 0.7; }
+.run { border: 1px solid var(--border); border-top: 4px solid var(--border-strong); border-radius: 8px; padding: 10px 14px; min-width: 0; background: var(--surface); }
+.run h4 { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 0.9rem; }
+.run-pass { border-top-color: var(--ok); }
+.run-fail { border-top-color: var(--bad); }
+.run-measured { border-top-color: var(--decision); }
+.run-error { border-top-color: var(--warn-border); }
+.run.run-error { border-top-style: dashed; }
+.run-none { border-style: dashed; }
+.run-outcome { display: flex; align-items: center; gap: 8px; font-weight: 700; margin: 6px 0 8px; }
+.glyph { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; font-size: 0.8rem; font-weight: 700; background: var(--surface-2); flex: none; }
+.run-pass .run-outcome .glyph, .c-pass .glyph { background: var(--expected-bg); color: var(--ok); }
+.run-fail .run-outcome .glyph, .c-fail .glyph { background: var(--actual-bg); color: var(--bad); }
+.run-measured .run-outcome .glyph { color: var(--decision); background: var(--decision-bg); }
+.run.run-error .run-outcome .glyph { color: var(--warn-text); background: var(--warn-bg); }
+.kv.tight { gap: 2px 12px; font-size: 0.88rem; }
+.stderr { margin: 6px 0 0; padding: 8px 10px; background: var(--code-bg); border: 1px solid var(--warn-border); border-radius: 6px; max-height: 200px; overflow: auto; font-size: 0.78rem; white-space: pre; }
+.controls h5 { font-size: 0.75rem; color: var(--muted); margin: 10px 0 4px; font-weight: 600; }
+.controls ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 4px; font-size: 0.86rem; }
+.controls li { overflow-wrap: anywhere; padding-left: 26px; text-indent: -26px; }
+.controls li .glyph { margin-right: 6px; text-indent: 0; width: 20px; display: inline-grid; }
+.c-fail { color: var(--bad); }
+.meta-grid { font-size: 0.86rem; margin-top: 8px; }
+.hash { font-size: 0.8rem; word-break: break-all; }
+.probe { margin-top: 12px; }
+.probe > summary { margin-bottom: 8px; }
+
+/* verification */
+.verdicts { list-style: none; padding: 0; margin: 4px 0; display: grid; gap: 10px; }
+.verdict { border: 1px solid var(--border); border-left: 4px solid var(--border-strong); border-radius: 8px; padding: 10px 14px; overflow-wrap: anywhere; }
+.verdict.vd-confirmed { border-left-color: var(--ok); }
+.verdict.vd-disputed { border-left-color: var(--muted); }
+.verdict.vd-unresolved { border-left-color: var(--warn-border); }
+.verdict-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ev-locs { margin: 4px 0; padding-left: 18px; font-size: 0.88rem; }
+
+/* resolution */
+.resolution { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin-top: 16px; }
+.res-box { border-radius: var(--radius); padding: 14px 18px; border: 1px solid var(--border); background: var(--surface); overflow-wrap: anywhere; }
+.res-box h2 { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.res-box.fix { border-left: 4px solid var(--ok); }
+.res-box.unsure { border-left: 4px solid var(--warn-border); }
+
+/* feedback */
+.feedback { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; box-shadow: var(--shadow); }
+.feedback h2 { font-size: 1.05rem; }
+.fb-group { border: 0; padding: 0; margin: 12px 0 0; min-width: 0; }
+.fb-group legend { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 700; margin-bottom: 6px; padding: 0; }
+.fb-group { display: flex; flex-wrap: wrap; gap: 6px; }
+.opt { position: relative; display: inline-flex; }
+.opt input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.opt span { padding: 5px 11px; border: 1px solid var(--border-strong); border-radius: 999px; font-size: 0.86rem; background: var(--surface); }
+.opt:hover span { background: var(--surface-2); }
+.opt input:checked + span { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+@media (prefers-color-scheme: dark) { .opt input:checked + span { color: #0b1220; } }
+.opt input:focus-visible + span { outline: 3px solid var(--focus); outline-offset: 2px; }
+.picker { display: grid; gap: 4px; margin-top: 12px; font-size: 0.86rem; font-weight: 600; }
+.picker select { width: 100%; font-weight: 400; }
+.note { display: block; margin: 14px 0 4px; font-size: 0.86rem; font-weight: 600; }
+.note-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 4px; font-size: 0.8rem; color: var(--muted); }
+
+/* dialog */
+.dlg { width: min(560px, calc(100vw - 24px)); max-height: calc(100vh - 32px); border: 1px solid var(--border); border-radius: 14px; padding: 20px 22px; background: var(--surface); color: var(--text); box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35); }
+.dlg::backdrop { background: rgba(10, 14, 20, 0.5); }
+.dlg h2 { font-size: 1.2rem; }
+.form { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 10px 14px; align-items: center; margin-top: 14px; }
+.form label { font-weight: 600; font-size: 0.9rem; }
+.form-err { color: var(--bad); min-height: 1.2em; margin: 8px 0 0; font-size: 0.9rem; }
+.dlg-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
+.miss-list { margin-top: 18px; }
+.miss-list h3 { font-size: 0.95rem; margin-bottom: 6px; }
+
+/* toast */
+.toast { position: fixed; left: 50%; bottom: 20px; transform: translate(-50%, 20px); max-width: min(640px, calc(100vw - 24px)); padding: 10px 16px; border-radius: 10px; background: var(--text); color: var(--surface); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25); opacity: 0; pointer-events: none; transition: opacity 0.2s, transform 0.2s; z-index: 60; overflow-wrap: anywhere; }
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+.toast.warn { background: var(--warn-bg); color: var(--warn-text); border: 1px solid var(--warn-border); }
+
+/* ---- responsive ---- */
+@media (min-width: 1280px) {
+  .finding-grid { grid-template-columns: minmax(0, 1fr) 300px; }
+  .jump-rate { display: none; }
+  .feedback { position: sticky; top: calc(var(--topbar) + 16px); max-height: calc(100vh - var(--topbar) - 32px); overflow-y: auto; }
+}
+@media (max-width: 1100px) {
+  .layout { grid-template-columns: 270px minmax(0, 1fr); }
+  main { padding: 20px 22px 64px; }
+  .progress-bar { width: 90px; }
+}
+@media (max-width: 900px) {
+  .topbar { position: static; flex-wrap: wrap; gap: 8px 10px; padding: 8px 12px; }
+  .top-title { order: 5; flex-basis: 100%; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-size: 0.88rem; }
+  .top-actions { margin-left: auto; gap: 6px; }
+  .long { display: none; }
+  .shortl { display: inline; }
+  .progress { justify-items: start; }
+  .progress-bar { width: 70px; }
+  .save-state { display: none; }
+  .layout { grid-template-columns: minmax(0, 1fr); }
+  .sidebar { position: static; height: auto; overflow: visible; border-right: 0; border-bottom: 1px solid var(--border); padding: 8px 12px; }
+  .queue-toggle { display: flex; width: 100%; justify-content: space-between; align-items: center; min-height: 40px; padding: 8px 12px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface); color: var(--text); font: inherit; font-weight: 600; cursor: pointer; }
+  .chev { width: 8px; height: 8px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); }
+  .queue-open .chev { transform: rotate(-135deg); }
+  .queue-panel { display: none; padding-top: 6px; }
+  .queue-open .queue-panel { display: block; }
+  .keys { display: none; }
+  main { padding: 14px 14px 56px; }
+  .fnav { position: sticky; top: 0; z-index: 5; background: var(--bg); margin: -14px -14px 12px; padding: 8px 14px; border-bottom: 1px solid var(--border); }
+  .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ov-head h1 { font-size: 1.4rem; }
+  .f-title { font-size: 1.3rem; }
+  .decision { padding: 14px; }
+  .decision-q { font-size: 1.15rem; }
+  .sec > summary { padding: 12px 14px; }
+  .sec-body { padding: 4px 14px 16px; }
+  .form { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .form label { margin-top: 6px; }
+  .two-col { grid-template-columns: minmax(0, 1fr); }
+  .badge { white-space: normal; }
+  .seq-hint { display: block !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+}
+</style></head>
+<body>
+<div id="app"></div>
+<noscript><main class="noscript"><p><strong>Review complete: 3 finding(s).</strong></p>
+<p>Open this file with JavaScript enabled for navigation, code, evidence and feedback.</p><section><h2>RL-01 · high · A redelivered message credits the same return twice</h2>
+<p>A customer receives $80 for a $40 return whenever the queue redelivers a message, which at-least-once delivery does routinely.</p><p><strong>Human decision (Owner of the returns and refunds process):</strong> Can one return legitimately produce more than one credit?</p>
+<p><strong>Where:</strong> src/returns.mjs:5 · <strong>Evidence:</strong> Reproduced: the baseline met the expectation and the candidate violated it. · <strong>Verification:</strong> confirmed</p>
+<ol><li>Attempt A1 credits return R7 with $40 under key A1.</li><li>The acknowledgment is lost, so the queue sends attempt A2.</li><li>The key is now the attempt id, so the ledger accepts A2 as new.</li><li>The wallet ends at $80.</li></ol><p><strong>Suggested fix:</strong> Deduplicate on a stable approved-credit (or return) id; keep the attempt id for diagnostics only.</p></section>
+<section><h2>RL-02 · high · A multi-unit return credits only one unit</h2>
+<p>Returning three $12 items credits $12 instead of $36; every multi-unit return underpays the customer.</p>
+<p><strong>Where:</strong> src/returns.mjs:4 · <strong>Evidence:</strong> Reproduced: the baseline met the expectation and the candidate violated it. The fixed revision passes, controls included. · <strong>Verification:</strong> confirmed</p>
+<ol><li>A customer returns three identical items.</li><li>The handler takes the unit price without the quantity.</li><li>The wallet receives one third of the refund.</li></ol><p><strong>Suggested fix:</strong> Multiply the unit price by the returned quantity again.</p></section>
+<section><h2>RL-03 · medium · Shipping time now shortens the return window</h2>
+<p>A parcel six days in transit leaves the customer 24 days to return it instead of 30, if the promise counts from delivery.</p><p><strong>Human decision (Returns policy owner):</strong> Does the 30-day return window start at shipping or at delivery?</p>
+<p><strong>Where:</strong> src/returns.mjs:11 · <strong>Evidence:</strong> Measured: behavior recorded on both revisions without an established expected outcome. · <strong>Verification:</strong> unresolved</p>
+<ol><li>The order ships on day 1.</li><li>It arrives on day 7.</li><li>The window now ends on day 31 instead of day 37.</li></ol><p><strong>Suggested fix:</strong> If the promise counts from delivery, restore deliveredAt; otherwise record the intentional change and update the policy text.</p></section></main></noscript>
+<script id="review-data" type="application/json">{"schema":"review-lens/v2","reviewId":"2449b44a-2195-4584-a30f-76c570821fc7","createdAt":"2026-12-17T14:32:26.355Z","tool":{"name":"review-lens","version":"1.0.0"},"title":"Move refunds to delivery events","intent":"Refunds are now triggered by delivery events from the returns queue. The store credits a wallet once for each approved return. The queue delivers at least once, so a message can arrive more than once. Unit prices are stored in cents; a return can contain several units.","demo":true,"target":{"kind":"range","base":"f08325a69725df6b60fa4059e372aaddb6827e68","head":"4e35c08e5da237f572199765960ba354185ae15e","tree":"ee195e9f0b999f8538c244dfcdcd9377ce615bef","baseRef":"main","headRef":"refs/heads/return-events","pinnedAt":"2026-12-17T14:32:26.355Z"},"plan":{"profile":"quick","tier":null,"reasons":["Sample review: the findings below were written by hand to demonstrate the report."],"perspectives":["correctness","business-logic","data-integrity","idempotency"],"signals":{"data-integrity":{"paths":[],"words":["quantity"]},"idempotency":{"paths":[],"words":["attempt"]}},"areas":[],"stats":{"files":1,"lines":6},"requires":{"discovery":1,"adversarial":false,"followUp":false,"verify":"high","areas":[]}},"passes":[{"id":"P1","kind":"local","provider":"human","ok":true,"startedAt":"2026-01-02T10:05:00Z","durationMs":null}],"gaps":["Sample review. The production queue and the returns policy are outside this example; the probes run the real local code against an in-memory ledger."],"rejected":[],"findings":[{"id":"RL-01","sources":["human"],"foundIn":["P1"],"title":"A redelivered message credits the same return twice","severity":"high","category":"idempotency","confidence":"high","impact":"A customer receives $80 for a $40 return whenever the queue redelivers a message, which at-least-once delivery does routinely.","preconditions":["The queue redelivers a return message (for example after a lost acknowledgment)."],"flow":["Attempt A1 credits return R7 with $40 under key A1.","The acknowledgment is lost, so the queue sends attempt A2.","The key is now the attempt id, so the ledger accepts A2 as new.","The wallet ends at $80."],"expected":"One $40 credit for return R7, however often the message arrives.","actual":"One $40 credit per delivery attempt.","where":{"path":"src/returns.mjs","line":5,"side":"head"},"related":[{"path":"src/ledger.mjs","line":2,"side":"head","role":"guard","note":"The ledger deduplicates by key, so the key decides what counts as a repeat."},{"path":"src/messages.mjs","line":3,"side":"head","role":"caller","note":"Every delivery attempt gets a new attempt id."},{"path":"src/returns.mjs","line":5,"side":"base","role":"baseline","note":"The previous version keyed the credit on the return id."}],"sequence":{"actors":["Queue","Worker","Ledger"],"steps":[{"from":"Queue","to":"Worker","label":"deliver R7 (attempt A1)"},{"from":"Worker","to":"Ledger","label":"credit(key A1, $40)"},{"from":"Queue","to":"Worker","label":"redeliver R7 (attempt A2)"},{"from":"Worker","to":"Ledger","label":"credit(key A2, $40): accepted again"}]},"decision":{"question":"Can one return legitimately produce more than one credit?","owner":"Owner of the returns and refunds process","why":"Keying on the return id alone stops duplicates but would also block a legitimate second, partial credit for the same return.","options":[{"answer":"No, one credit per return","consequence":"Key the credit on the return id, as before."},{"answer":"Yes, partial credits exist","consequence":"Key on a stable approved-credit id issued when the refund is approved."}]},"test":"Deliver R7 twice with different attempt ids through the real handler and read the wallet; a control credits two different returns.","fix":"Deduplicate on a stable approved-credit (or return) id; keep the attempt id for diagnostics only.","uncertainty":"Whether partial credits exist decides the correct key; the duplicate itself is reproduced.","verification":[{"pass":"P1","by":"human","verdict":"confirmed","confidence":"high","reason":"The ledger guard deduplicates by key, and src/returns.mjs:5 now passes the per-attempt id from src/messages.mjs:3, so a redelivery is a new key.","evidence":[],"suggestedSeverity":null,"binding":"2db41863bcf828949af5014b5e5507b26d5bd20514975fb92dd04cf27f6f07a1","at":"2026-01-02T10:10:00Z"}],"mergedFrom":[],"caseHash":"2db41863bcf828949af5014b5e5507b26d5bd20514975fb92dd04cf27f6f07a1","code":[{"path":"src/returns.mjs","line":5,"side":"head","role":"primary","start":1,"lines":["import { credit } from './ledger.mjs'","","export function returnItems(wallet, item, delivery) {","  const refund = item.paidCents","  const key = delivery.attemptId","  credit(wallet, key, refund)","  return refund","}","","export function deadline(order) {","  return order.shippedAt + 30"]},{"path":"src/ledger.mjs","line":2,"side":"head","role":"guard","note":"The ledger deduplicates by key, so the key decides what counts as a repeat.","start":1,"lines":["export function credit(wallet, key, amount) {","  if (wallet.postings.has(key)) return","  wallet.postings.add(key)","  wallet.balance += amount","}",""]},{"path":"src/messages.mjs","line":3,"side":"head","role":"caller","note":"Every delivery attempt gets a new attempt id.","start":1,"lines":["export function message(attempt, returnId) {","  return {","    attemptId: attempt,","    returnId","  }","}",""]},{"path":"src/returns.mjs","line":5,"side":"base","role":"baseline","note":"The previous version keyed the credit on the return id.","start":1,"lines":["import { credit } from './ledger.mjs'","","export function returnItems(wallet, item, delivery) {","  const refund = item.paidCents * item.quantity","  const key = item.returnId","  credit(wallet, key, refund)","  return refund","}","","export function deadline(order) {","  return order.deliveredAt + 30"]}],"evidence":{"id":"RL-01","adapter":"node","runtime":"node v22.22.1","base":"f08325a69725df6b60fa4059e372aaddb6827e68","head":"4e35c08e5da237f572199765960ba354185ae15e","probeName":"redelivery.mjs","probeSha256":"ed2f138e19e8eadf24b36854d832806ab0a84ab394453994f95ab7296b471825","capturedAt":"2026-12-17T14:32:26.385Z","baseline":{"outcome":"pass","expected":"4000 cents","actual":"4000 cents","detail":"R7 delivered twice with attempt ids A1 and A2; 1 ledger posting(s).","exitCode":0,"controls":[{"name":"two different returns credit twice","expected":"2000 cents","actual":"2000 cents","outcome":"pass"}]},"candidate":{"outcome":"fail","expected":"4000 cents","actual":"8000 cents","detail":"R7 delivered twice with attempt ids A1 and A2; 2 ledger posting(s).","exitCode":0,"controls":[{"name":"two different returns credit twice","expected":"2000 cents","actual":"2000 cents","outcome":"pass"}]},"status":"reproduced"},"probe":"import { returnItems } from './src/returns.mjs'\nimport { message } from './src/messages.mjs'\n\n// Defect check: the same return delivered twice (two attempts) must credit once.\nconst wallet = { balance: 0, postings: new Set() }\nconst item = { returnId: 'R7', paidCents: 4000, quantity: 1 }\nfor (const attempt of ['A1', 'A2']) returnItems(wallet, item, message(attempt, 'R7'))\n\n// Control: two different returns must still credit twice.\nconst other = { balance: 0, postings: new Set() }\nreturnItems(other, { returnId: 'R8', paidCents: 1000, quantity: 1 }, message('A3', 'R8'))\nreturnItems(other, { returnId: 'R9', paidCents: 1000, quantity: 1 }, message('A4', 'R9'))\n\nconsole.log(JSON.stringify({\n  expected: '4000 cents', actual: wallet.balance + ' cents',\n  detail: 'R7 delivered twice with attempt ids A1 and A2; ' + wallet.postings.size + ' ledger posting(s).',\n  controls: [{ name: 'two different returns credit twice', expected: '2000 cents', actual: other.balance + ' cents' }]\n}))\n","evidenceState":"current","status":"reproduced","evidenceSummary":"Reproduced: the baseline met the expectation and the candidate violated it.","disposition":"confirmed","verdicts":[{"pass":"P1","by":"human","verdict":"confirmed","confidence":"high","reason":"The ledger guard deduplicates by key, and src/returns.mjs:5 now passes the per-attempt id from src/messages.mjs:3, so a redelivery is a new key.","evidence":[],"suggestedSeverity":null,"binding":"2db41863bcf828949af5014b5e5507b26d5bd20514975fb92dd04cf27f6f07a1","at":"2026-01-02T10:10:00Z"}],"staleVerdicts":0,"stages":["local"],"singleSource":true,"attention":true},{"id":"RL-02","sources":["human"],"foundIn":["P1"],"title":"A multi-unit return credits only one unit","severity":"high","category":"business-logic","confidence":"high","impact":"Returning three $12 items credits $12 instead of $36; every multi-unit return underpays the customer.","preconditions":["A return contains more than one unit of an item."],"flow":["A customer returns three identical items.","The handler takes the unit price without the quantity.","The wallet receives one third of the refund."],"expected":"3 × $12 = $36 credited.","actual":"$12 credited.","where":{"path":"src/returns.mjs","line":4,"side":"head"},"related":[{"path":"src/returns.mjs","line":4,"side":"base","role":"baseline","note":"The previous version multiplied by the quantity."}],"sequence":null,"decision":null,"test":"Return three units at 1200 cents through the real handler and assert 3600 cents; a control returns a single unit.","fix":"Multiply the unit price by the returned quantity again.","uncertainty":null,"verification":[{"pass":"P1","by":"human","verdict":"confirmed","confidence":"high","reason":"src/returns.mjs:4 dropped the quantity factor that the base revision applied; nothing downstream multiplies it back.","evidence":[],"suggestedSeverity":null,"binding":"d45eb29ee7f77607cb1fedc9410ead28ccfb37cd259ace1e35cfa1fb961b76cd","at":"2026-01-02T10:10:00Z"}],"mergedFrom":[],"caseHash":"d45eb29ee7f77607cb1fedc9410ead28ccfb37cd259ace1e35cfa1fb961b76cd","code":[{"path":"src/returns.mjs","line":4,"side":"head","role":"primary","start":1,"lines":["import { credit } from './ledger.mjs'","","export function returnItems(wallet, item, delivery) {","  const refund = item.paidCents","  const key = delivery.attemptId","  credit(wallet, key, refund)","  return refund","}","","export function deadline(order) {"]},{"path":"src/returns.mjs","line":4,"side":"base","role":"baseline","note":"The previous version multiplied by the quantity.","start":1,"lines":["import { credit } from './ledger.mjs'","","export function returnItems(wallet, item, delivery) {","  const refund = item.paidCents * item.quantity","  const key = item.returnId","  credit(wallet, key, refund)","  return refund","}","","export function deadline(order) {"]}],"evidence":{"id":"RL-02","adapter":"node","runtime":"node v22.22.1","base":"f08325a69725df6b60fa4059e372aaddb6827e68","head":"4e35c08e5da237f572199765960ba354185ae15e","probeName":"quantity.mjs","probeSha256":"deb5b52713173a7e3fa0af6efa79cba2b022c6f114af3807ee5600c7c3052f84","capturedAt":"2026-12-17T14:32:26.662Z","baseline":{"outcome":"pass","expected":"3600 cents","actual":"3600 cents","detail":"One return of three units at 1200 cents each, delivered once.","exitCode":0,"controls":[{"name":"a single unit is credited once","expected":"1200 cents","actual":"1200 cents","outcome":"pass"}]},"candidate":{"outcome":"fail","expected":"3600 cents","actual":"1200 cents","detail":"One return of three units at 1200 cents each, delivered once.","exitCode":0,"controls":[{"name":"a single unit is credited once","expected":"1200 cents","actual":"1200 cents","outcome":"pass"}]},"fixed":"6a1f2498405f414624ee438520578ef5fa61e62e","fixedRun":{"outcome":"pass","expected":"3600 cents","actual":"3600 cents","detail":"One return of three units at 1200 cents each, delivered once.","exitCode":0,"controls":[{"name":"a single unit is credited once","expected":"1200 cents","actual":"1200 cents","outcome":"pass"}]},"status":"reproduced"},"probe":"import { returnItems } from './src/returns.mjs'\n\nconst wallet = { balance: 0, postings: new Set() }\nreturnItems(wallet, { returnId: 'R8', paidCents: 1200, quantity: 3 }, { attemptId: 'A3' })\nconst single = { balance: 0, postings: new Set() }\nreturnItems(single, { returnId: 'R9', paidCents: 1200, quantity: 1 }, { attemptId: 'A4' })\n\nconsole.log(JSON.stringify({\n  expected: '3600 cents', actual: wallet.balance + ' cents',\n  detail: 'One return of three units at 1200 cents each, delivered once.',\n  controls: [{ name: 'a single unit is credited once', expected: '1200 cents', actual: single.balance + ' cents' }]\n}))\n","evidenceState":"current","status":"reproduced","evidenceSummary":"Reproduced: the baseline met the expectation and the candidate violated it. The fixed revision passes, controls included.","disposition":"confirmed","verdicts":[{"pass":"P1","by":"human","verdict":"confirmed","confidence":"high","reason":"src/returns.mjs:4 dropped the quantity factor that the base revision applied; nothing downstream multiplies it back.","evidence":[],"suggestedSeverity":null,"binding":"d45eb29ee7f77607cb1fedc9410ead28ccfb37cd259ace1e35cfa1fb961b76cd","at":"2026-01-02T10:10:00Z"}],"staleVerdicts":0,"stages":["local"],"singleSource":true,"attention":false},{"id":"RL-03","sources":["human"],"foundIn":["P1"],"title":"Shipping time now shortens the return window","severity":"medium","category":"compatibility","confidence":"medium","impact":"A parcel six days in transit leaves the customer 24 days to return it instead of 30, if the promise counts from delivery.","preconditions":["Shipping takes several days."],"flow":["The order ships on day 1.","It arrives on day 7.","The window now ends on day 31 instead of day 37."],"expected":"The window follows the published returns promise.","actual":"The window starts at shipping instead of delivery.","where":{"path":"src/returns.mjs","line":11,"side":"head"},"related":[{"path":"src/returns.mjs","line":11,"side":"base","role":"baseline"}],"sequence":null,"decision":{"question":"Does the 30-day return window start at shipping or at delivery?","owner":"Returns policy owner","why":"The probe shows that the date moved; only the published customer promise says which date is correct.","options":[{"answer":"At delivery","consequence":"Restore deliveredAt: this change is a regression."},{"answer":"At shipping","consequence":"Keep the change and update the published policy text."}]},"test":"Measure the last eligible day for an order six days in transit, without asserting a policy.","fix":"If the promise counts from delivery, restore deliveredAt; otherwise record the intentional change and update the policy text.","uncertainty":"The correct behavior depends on the returns policy.","verification":[{"pass":"P1","by":"human","verdict":"unresolved","confidence":"medium","reason":"The start date changed from deliveredAt to shippedAt; whether that is a defect depends on the returns promise, which the code does not contain.","evidence":[],"suggestedSeverity":null,"binding":"8eebda3a80e93b2636993a1f78b5552392e71ce42a5b34164515a97017573dce","at":"2026-01-02T10:10:00Z"}],"mergedFrom":[],"caseHash":"8eebda3a80e93b2636993a1f78b5552392e71ce42a5b34164515a97017573dce","code":[{"path":"src/returns.mjs","line":11,"side":"head","role":"primary","start":5,"lines":["  const key = delivery.attemptId","  credit(wallet, key, refund)","  return refund","}","","export function deadline(order) {","  return order.shippedAt + 30","}",""]},{"path":"src/returns.mjs","line":11,"side":"base","role":"baseline","start":5,"lines":["  const key = item.returnId","  credit(wallet, key, refund)","  return refund","}","","export function deadline(order) {","  return order.deliveredAt + 30","}",""]}],"evidence":{"id":"RL-03","adapter":"node","runtime":"node v22.22.1","base":"f08325a69725df6b60fa4059e372aaddb6827e68","head":"4e35c08e5da237f572199765960ba354185ae15e","probeName":"window.mjs","probeSha256":"b1272fa4d4cb8d79441a0943e6b697ba1645f557640ba916408bd9926b14b08d","capturedAt":"2026-12-17T14:32:27.096Z","baseline":{"outcome":"measured","expected":null,"actual":"day 37","detail":"Shipped on day 1, delivered on day 7: the window ends 30 days after delivery.","exitCode":0,"controls":[]},"candidate":{"outcome":"measured","expected":null,"actual":"day 31","detail":"Shipped on day 1, delivered on day 7: the window ends 24 days after delivery.","exitCode":0,"controls":[]},"status":"measured"},"probe":"import { deadline } from './src/returns.mjs'\n\nconst order = { shippedAt: 1, deliveredAt: 7 }\nconst last = deadline(order)\nconsole.log(JSON.stringify({\n  expected: null, actual: 'day ' + last,\n  detail: 'Shipped on day 1, delivered on day 7: the window ends ' + (last - order.deliveredAt) + ' days after delivery.'\n}))\n","evidenceState":"current","status":"measured","evidenceSummary":"Measured: behavior recorded on both revisions without an established expected outcome.","disposition":"unresolved","verdicts":[{"pass":"P1","by":"human","verdict":"unresolved","confidence":"medium","reason":"The start date changed from deliveredAt to shippedAt; whether that is a defect depends on the returns promise, which the code does not contain.","evidence":[],"suggestedSeverity":null,"binding":"8eebda3a80e93b2636993a1f78b5552392e71ce42a5b34164515a97017573dce","at":"2026-01-02T10:10:00Z"}],"staleVerdicts":0,"stages":["local"],"singleSource":true,"attention":true}],"carried":[],"generatedAt":"2026-12-17T14:32:27.340Z","generator":{"name":"review-lens","version":"1.0.0"},"changedFiles":[{"path":"src/returns.mjs","added":3,"deleted":3}],"perspectiveTitles":{"correctness":"Functional correctness","business-logic":"Business logic and requirements","data-integrity":"Data integrity","transactions":"Transactions and partial failures","concurrency":"Concurrency and race conditions","idempotency":"Idempotency and retries","authorization":"Authorization and data isolation","compatibility":"Backward compatibility","migration":"Database and data migrations","deployment":"Deployment and rollback","performance":"Performance and resource management","error-handling":"Error handling and recovery","test-quality":"Test quality and missing coverage"},"outcome":{"status":"complete","headline":"Review complete: 3 finding(s).","reasons":[],"warnings":[],"stale":false},"stats":{"bySeverity":{"critical":0,"high":2,"medium":1,"low":0},"byStatus":{"reproduced":2,"failing":0,"measured":1,"observed":0,"not-reproduced":0,"inconclusive":0,"untested":0},"byDisposition":{"confirmed":2,"disputed":0,"unresolved":1,"pre-existing":0,"intentional":0,"contested":0,"unverified":0},"attention":2,"providers":{"human":{"passes":1,"failed":0,"findings":3,"unique":3,"costUsd":0}}}}</script>
+<script>// Review Lens report UI. Every string from the model is untrusted: it reaches the page only as text nodes or
+// attribute values set through setAttribute (never innerHTML, attribute names, URLs or style).
+(() => {
+  'use strict';
+
+  const M = JSON.parse(document.getElementById('review-data').textContent);
+  const app = document.getElementById('app');
+  const arr = (x) => (Array.isArray(x) ? x : []);
+  const F = arr(M.findings);
+
+  // ---- vocabulary ----------------------------------------------------------------------------------------------
+  const SEVERITIES = ['critical', 'high', 'medium', 'low'];
+  const SEV_LABEL = { critical: 'Critical', high: 'High', medium: 'Medium', low: 'Low' };
+  const EVIDENCE = {
+    reproduced: ['Reproduced', 'The probe ran on both revisions: the base revision met the expectation and this change violated it. This is the strongest evidence.'],
+    failing: ['Failing', 'The probe shows this change violating the expectation. There is no baseline run because the behavior is new.'],
+    measured: ['Measured', 'The probe recorded the behavior, but there is no established expected outcome. Someone who owns this behavior has to say which result is correct.'],
+    observed: ['Fails on both', 'The base revision already violated the expectation: the problem is pre-existing, not introduced by this change.'],
+    'not-reproduced': ['Not reproduced', 'This change met the expectation in the probed scenario. Other scenarios may still fail.'],
+    inconclusive: ['Inconclusive', 'The probe crashed, timed out or could not be set up. This is not evidence of the defect, nor of its absence.'],
+    untested: ['Untested', 'No probe ran. The finding is a hypothesis based on reading the code.'],
+  };
+  const VERDICT = { confirmed: 'Confirmed', disputed: 'Disputed', unresolved: 'Unresolved', 'pre-existing': 'Pre-existing', intentional: 'Intentional', contested: 'Verifiers disagree', unverified: 'Not verified' };
+  const OUTCOME_GROUPS = [
+    ['It is real', [['confirmed', 'Confirmed defect'], ['fixed', 'Fixed'], ['accepted-risk', 'Accepted risk'], ['incorrect-severity', 'Wrong severity']]],
+    ['It is not a problem', [['false-positive', 'False positive'], ['intentional', 'Intentional behavior'], ['duplicate', 'Duplicate']]],
+    ['Cannot tell', [['insufficient-evidence', 'Insufficient evidence'], ['unclear-explanation', 'Unclear explanation'], ['unsure', 'Unsure']]],
+  ];
+  const OUTCOME_LABEL = Object.fromEntries([['open', 'Not rated'], ...OUTCOME_GROUPS.flatMap((g) => g[1])]);
+  const ROLE_LABEL = { primary: 'Primary', caller: 'Caller', consumer: 'Consumer', guard: 'Guard', baseline: 'Baseline', contract: 'Contract', config: 'Config', test: 'Test', related: 'Related' };
+  const STAGE_LABEL = { discovery: 'Discovery', adversarial: 'Adversarial', 'follow-up': 'Follow-up', verification: 'Verification', local: 'Local review' };
+  const PROVIDER_LABEL = { claude: 'Claude', codex: 'Codex', agent: 'Agent', human: 'Human' };
+  const TARGET_LABEL = { range: 'Commit range', commit: 'Single commit', staged: 'Staged changes', worktree: 'Working tree (uncommitted)' };
+  const RUN_OUTCOME = { pass: ['✓', 'Met the expectation'], fail: ['✗', 'Violated the expectation'], measured: ['◆', 'Measured (no expected value)'], error: ['!', 'Did not complete'] };
+  const ERROR_REASON = { timeout: 'Timed out', crash: 'Crashed', 'invalid-output': 'Invalid output', 'output-limit': 'Output limit exceeded', setup: 'Setup failed' };
+  const TITLES = M.perspectiveTitles && typeof M.perspectiveTitles === 'object' ? M.perspectiveTitles : {};
+  const CATEGORIES = [...Object.keys(TITLES).filter((k) => k !== 'other'), 'other'];
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+  const ICON = {
+    person: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm0 2c-4 0-7 2-7 4.5V20h14v-1.5C19 16 16 14 12 14Z',
+    check: 'M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4L9 16.2Z',
+    warn: 'M1 21h22L12 2 1 21Zm12-3h-2v-2h2v2Zm0-4h-2v-4h2v4Z',
+    info: 'M11 7h2v2h-2V7Zm0 4h2v6h-2v-6Zm1-9a10 10 0 1 0 0 20 10 10 0 0 0 0-20Z',
+    decision: 'M12 2a7 7 0 0 0-4 12.7V17a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.3A7 7 0 0 0 12 2ZM9 21a1 1 0 0 0 1 1h4a1 1 0 0 0 1-1v-1H9v1Z',
+  };
+
+  // Known-value class names only: model strings never become class names directly.
+  const cls = (v, known) => (Object.prototype.hasOwnProperty.call(known, v) ? v : 'unknown');
+  const sevLabel = (s) => SEV_LABEL[s] ?? String(s ?? 'Unknown');
+  const evLabel = (s) => (EVIDENCE[s] ? EVIDENCE[s][0] : String(s ?? 'Unknown'));
+  const catLabel = (c) => TITLES[c] ?? (c === 'other' ? 'Other' : String(c ?? ''));
+  const provLabel = (p) => PROVIDER_LABEL[p] ?? String(p ?? '');
+  const short = (sha) => (typeof sha === 'string' ? sha.slice(0, 8) : '—');
+  const keyOf = (f, i) => (typeof f.id === 'string' && /^RL-\d{1,6}$/.test(f.id) ? f.id : `F${i + 1}`);
+  const KEYS = F.map(keyOf);
+  const ORDER = F.map((_, i) => i).sort((a, b) => sevRank(F[a]) - sevRank(F[b]) || a - b);
+  function sevRank(f) { const r = SEVERITIES.indexOf(f.severity); return r < 0 ? 9 : r; }
+  const passById = Object.fromEntries(arr(M.passes).map((p) => [p.id, p]));
+
+  // ---- DOM helpers ---------------------------------------------------------------------------------------------
+  function h(tag, props, ...kids) {
+    const el = document.createElement(tag);
+    setProps(el, props);
+    add(el, kids);
+    return el;
+  }
+  function s(tag, props, ...kids) {
+    const el = document.createElementNS(SVG_NS, tag);
+    setProps(el, props);
+    add(el, kids);
+    return el;
+  }
+  function setProps(el, props) {
+    for (const [k, v] of Object.entries(props ?? {})) {
+      if (v == null || v === false) continue;
+      if (typeof v === 'function') el.addEventListener(k.replace(/^on/, ''), v);
+      else el.setAttribute(k, v === true ? '' : String(v));
+    }
+  }
+  function add(el, kids) {
+    for (const k of kids.flat(Infinity)) if (k != null && k !== false && k !== '') el.append(k instanceof Node ? k : String(k));
+    return el;
+  }
+  const icon = (name, label) => s('svg', { class: `icon icon-${name}`, viewBox: '0 0 24 24', 'aria-hidden': label ? null : 'true', role: label ? 'img' : null, 'aria-label': label ?? null },
+    label ? s('title', null, label) : null, s('path', { d: ICON[name] }));
+  const srOnly = (t) => h('span', { class: 'sr-only' }, t);
+  const mono = (t) => h('code', { class: 'mono' }, t);
+  const loc = (w) => (w && w.path ? `${w.path}${w.line ? `:${w.line}` : ''}` : '—');
+  const sideLabel = (side) => (side === 'base' ? 'base revision' : 'this change');
+  function fmtDate(x) {
+    const d = new Date(x);
+    return x && Number.isFinite(d.getTime()) ? d.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : '—';
+  }
+  function fmtDuration(ms) {
+    if (!Number.isFinite(ms)) return '—';
+    const sec = Math.round(ms / 1000);
+    return sec < 60 ? `${sec} s` : `${Math.floor(sec / 60)} min ${sec % 60} s`;
+  }
+  const fmtCost = (c) => (typeof c === 'number' ? `$${c.toFixed(2)}` : '—');
+  const num = (n) => (Number.isFinite(n) ? String(n) : '—');
+  const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+  // ---- badges --------------------------------------------------------------------------------------------------
+  const sevBadge = (sev, compact) => h('span', { class: `badge sev sev-${cls(sev, SEV_LABEL)}` },
+    compact ? srOnly('Severity: ') : h('span', { class: 'badge-k' }, 'Severity'), sevLabel(sev));
+  const evBadge = (st, compact) => h('span', { class: `badge ev ev-${cls(st, EVIDENCE)}`, title: compact ? `Evidence: ${evLabel(st)}` : null },
+    compact ? srOnly('Evidence: ') : h('span', { class: 'badge-k' }, 'Evidence'), h('span', { class: 'ev-dot', 'aria-hidden': 'true' }), evLabel(st));
+  function verdictBadge(f, compact) {
+    const d = f.disposition;
+    const v = arr(f.verdicts);
+    const conf = v.length === 1 && v[0].confidence ? ` · ${v[0].confidence} confidence` : v.length > 1 && d !== 'contested' ? ` · ${v.length} verifiers` : '';
+    return h('span', { class: `badge vd vd-${cls(d, VERDICT)}`, title: compact ? `Verification: ${VERDICT[d] ?? d}` : null },
+      compact ? srOnly('Verification: ') : h('span', { class: 'badge-k' }, 'Verification'), (VERDICT[d] ?? String(d ?? 'Unknown')) + (compact ? '' : conf));
+  }
+
+  // ---- feedback state (autosaved in localStorage) --------------------------------------------------------------
+  const STORE_KEY = `review-lens:feedback:${M.reviewId}`;
+  const fb = { issues: {}, misses: [], dirty: false, saved: null };
+  const blank = () => ({ outcome: 'open', correctedSeverity: null, duplicateOf: null, note: '' });
+  const entry = (f) => fb.issues[f.id] ?? blank();
+  const text = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
+  function cleanEntry(x, f) {
+    if (!x || !Object.prototype.hasOwnProperty.call(OUTCOME_LABEL, x.outcome)) return null;
+    return {
+      outcome: x.outcome,
+      correctedSeverity: SEVERITIES.includes(x.correctedSeverity) ? x.correctedSeverity : null,
+      duplicateOf: F.some((o) => o.id === x.duplicateOf && o !== f) ? x.duplicateOf : null,
+      note: text(x.note, 2000),
+    };
+  }
+  function cleanMiss(m) {
+    if (!m || !SEVERITIES.includes(m.severity)) return null;
+    return { category: CATEGORIES.includes(m.category) ? m.category : 'other', severity: m.severity, location: text(m.location, 300), note: text(m.note, 2000) };
+  }
+  /** Keeps only entries whose finding id and case hash still match this report. */
+  function adopt(issues) {
+    const out = {};
+    const skipped = [];
+    for (const x of issues) {
+      const f = F.find((o) => o.id === x?.id);
+      const e = f && x.caseHash === f.caseHash ? cleanEntry(x, f) : null;
+      if (e) out[f.id] = e;
+      else skipped.push(text(String(x?.id ?? '?'), 24));
+    }
+    return { out, skipped };
+  }
+  function persist() {
+    try {
+      localStorage.setItem(STORE_KEY, JSON.stringify({
+        issues: Object.entries(fb.issues).map(([id, e]) => ({ id, caseHash: F.find((f) => f.id === id)?.caseHash, ...e })),
+        misses: fb.misses, dirty: fb.dirty,
+      }));
+      fb.saved = true;
+    } catch {
+      fb.saved = false;
+    }
+    updateStatus();
+  }
+  function restore() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(STORE_KEY) ?? 'null');
+      if (!raw) return;
+      fb.issues = adopt(arr(raw.issues)).out;
+      fb.misses = arr(raw.misses).map(cleanMiss).filter(Boolean).slice(0, 500);
+      fb.dirty = raw.dirty === true;
+      fb.saved = true;
+    } catch {
+      fb.saved = false;
+    }
+  }
+  function change(f, patch) {
+    fb.issues[f.id] = { ...entry(f), ...patch };
+    fb.dirty = true;
+    persist();
+    refreshQueue();
+  }
+  const ratedCount = () => F.filter((f) => entry(f).outcome !== 'open').length;
+  const hasFeedback = () => fb.misses.length > 0 || Object.values(fb.issues).some((e) => e.outcome !== 'open' || e.note);
+
+  // ---- export / import -----------------------------------------------------------------------------------------
+  function exportData(sanitized) {
+    const pl = M.plan ?? null;
+    return {
+      schema: 'review-lens/feedback-v2',
+      reviewId: M.reviewId,
+      exportedAt: new Date().toISOString(),
+      sanitized,
+      review: {
+        toolVersion: M.generator?.version ?? null, profile: pl?.profile ?? null, tier: pl?.tier ?? null,
+        targetKind: M.target?.kind ?? null, outcome: M.outcome?.status ?? null, changedFiles: arr(M.changedFiles).length,
+        changedLines: arr(M.changedFiles).reduce((n, c) => n + (c.added ?? 0) + (c.deleted ?? 0), 0),
+        title: sanitized ? null : M.title ?? null,
+        passes: arr(M.passes).map((p) => ({
+          kind: p.kind ?? null, provider: p.provider ?? null, model: p.model ?? null, effort: p.effort ?? null,
+          ok: p.ok === true, durationMs: p.durationMs ?? null, costUsd: p.costUsd ?? null,
+        })),
+      },
+      issues: F.map((f, n) => {
+        const e = entry(f);
+        return {
+          id: sanitized ? `RL-${String(n + 1).padStart(2, '0')}` : f.id,
+          caseHash: sanitized ? null : f.caseHash ?? null,
+          title: sanitized ? null : f.title ?? null,
+          severity: f.severity, category: f.category, sources: arr(f.sources), stages: arr(f.stages),
+          evidence: f.status ?? null, disposition: f.disposition ?? null, attention: f.attention === true, outcome: e.outcome,
+          correctedSeverity: e.outcome === 'incorrect-severity' ? e.correctedSeverity : null,
+          duplicateOf: !sanitized && e.outcome === 'duplicate' ? e.duplicateOf : null,
+          note: sanitized ? null : e.note,
+        };
+      }),
+      misses: fb.misses.map((m) => ({ category: m.category, severity: m.severity, location: sanitized ? null : m.location, note: sanitized ? null : m.note })),
+    };
+  }
+  function download(sanitized) {
+    const id8 = String(M.reviewId ?? 'review').slice(0, 8).replace(/[^A-Za-z0-9-]/g, '');
+    const name = `review-feedback-${id8}${sanitized ? '-sanitized' : ''}.json`;
+    const url = URL.createObjectURL(new Blob([JSON.stringify(exportData(sanitized), null, 2)], { type: 'application/json' }));
+    const a = h('a', { href: url, download: name, hidden: true });
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    if (!sanitized) { fb.dirty = false; persist(); }
+    toast(`Downloaded ${name}.${sanitized ? ' Titles, notes, locations and case hashes are removed.' : ''}`);
+  }
+  async function importFile(file) {
+    let data;
+    try { data = JSON.parse(await file.text()); } catch { return toast('That file is not valid JSON.', true); }
+    if (data?.schema !== 'review-lens/feedback-v2') return toast('That file is not a Review Lens feedback export (feedback-v2).', true);
+    if (data.sanitized === true) return toast('A sanitized export cannot be loaded: it has no ids or notes to match.', true);
+    if (data.reviewId !== M.reviewId) return toast(`That feedback belongs to a different review (${text(String(data.reviewId), 8)}…).`, true);
+    if (!Array.isArray(data.issues)) return toast('That file has no list of issues.', true);
+    if (fb.dirty && hasFeedback() && !window.confirm('Replace your current, unexported feedback with the loaded file?')) return;
+    const { out, skipped } = adopt(data.issues);
+    fb.issues = out;
+    fb.misses = arr(data.misses).map(cleanMiss).filter(Boolean).slice(0, 500);
+    fb.dirty = false;
+    persist();
+    refreshQueue();
+    route();
+    renderMissList();
+    toast(`Loaded ${plural(Object.keys(out).length, 'assessment')} and ${plural(fb.misses.length, 'missed defect')}.` +
+      (skipped.length ? ` Skipped ${skipped.length} that did not match this report: ${skipped.slice(0, 10).join(', ')}${skipped.length > 10 ? '…' : ''}.` : ''), skipped.length > 0);
+  }
+
+  // ---- shell ---------------------------------------------------------------------------------------------------
+  const ui = {};
+  function shell() {
+    ui.progress = h('span', { class: 'progress-text' });
+    ui.bar = h('span', { class: 'progress-bar', 'aria-hidden': 'true' }, h('span'));
+    ui.saveState = h('span', { class: 'save-state' });
+    ui.missBtn = h('button', { type: 'button', class: 'btn', onclick: openMissDialog }, h('span', { class: 'long' }, 'Report a missed defect'), h('span', { class: 'shortl', 'aria-hidden': 'true' }, '+ Missed'));
+    ui.file = h('input', { type: 'file', accept: 'application/json,.json', hidden: true, onchange: (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) importFile(f); } });
+    ui.menu = h('details', { class: 'menu' },
+      h('summary', { class: 'btn' }, h('span', { class: 'long' }, 'Export / load feedback'), h('span', { class: 'shortl' }, 'File')),
+      h('div', { class: 'menu-list' },
+        menuItem('Export feedback', 'JSON with your notes, to keep or reload', () => download(false)),
+        menuItem('Export sanitized', 'Counts and labels only, safe to share', () => download(true)),
+        menuItem('Load feedback…', 'Restore a previous export of this review', () => ui.file.click())));
+    const header = h('header', { class: 'topbar' },
+      h('a', { class: 'brand', href: '#overview', 'aria-label': 'Review Lens overview' }, h('span', { class: 'brand-mark', 'aria-hidden': 'true' }), h('span', { class: 'long' }, 'Review Lens')),
+      h('span', { class: 'top-title', title: M.title ?? '' }, M.title ?? ''),
+      M.demo ? h('span', { class: 'sample' }, 'Sample review') : null,
+      h('div', { class: 'top-actions' },
+        h('div', { class: 'progress', role: 'status' }, ui.bar, ui.progress, ui.saveState),
+        ui.missBtn, ui.menu, ui.file));
+    ui.queue = h('nav', { class: 'queue', 'aria-label': 'Findings' });
+    ui.filters = h('div', { class: 'filters', role: 'group', 'aria-label': 'Filter findings' });
+    ui.queueToggle = h('button', { type: 'button', class: 'queue-toggle', 'aria-expanded': 'false', 'aria-controls': 'queue-panel', onclick: () => setQueueOpen(!state.queueOpen) });
+    const side = h('aside', { class: 'sidebar' }, ui.queueToggle,
+      h('div', { class: 'queue-panel', id: 'queue-panel' },
+        h('a', { class: 'overview-link', href: '#overview', 'data-fk': 'overview' }, 'Overview', h('span', { class: `dot out-${cls(M.outcome?.status, { complete: 1, incomplete: 1, failed: 1 })}`, 'aria-hidden': 'true' })),
+        ui.filters, ui.queue,
+        h('p', { class: 'keys' }, 'Keys: ', h('kbd', null, 'j'), ' / ', h('kbd', null, 'k'), ' next / previous · ', h('kbd', null, '↑'), h('kbd', null, '↓'), ' in this list')));
+    ui.main = h('main', { id: 'main', tabindex: '-1' });
+    ui.toast = h('div', { class: 'toast', role: 'status', 'aria-live': 'polite' });
+    app.replaceChildren(h('a', { class: 'skip', href: '#main', onclick: (e) => { e.preventDefault(); ui.main.focus(); } }, 'Skip to content'),
+      header, h('div', { class: 'layout' }, side, ui.main), missDialog(), ui.toast);
+    document.addEventListener('click', (e) => { if (ui.menu.open && !ui.menu.contains(e.target)) ui.menu.open = false; });
+  }
+  function menuItem(label, hint, fn) {
+    return h('button', { type: 'button', class: 'menu-item', onclick: () => { ui.menu.open = false; fn(); } }, h('span', null, label), h('small', null, hint));
+  }
+  function updateStatus() {
+    if (!ui.progress) return;
+    const n = ratedCount();
+    ui.progress.textContent = `${n} of ${F.length} rated`;
+    ui.bar.firstChild.style.width = `${F.length ? Math.round((100 * n) / F.length) : 0}%`;
+    ui.saveState.textContent = fb.saved === false ? 'Could not save in this browser' : fb.dirty ? 'Saved in this browser only · not exported' : 'Saved in this browser only';
+    ui.saveState.className = `save-state${fb.saved === false || fb.dirty ? ' pending' : ''}`;
+    ui.missBtn.setAttribute('aria-label', `Report a missed defect (${fb.misses.length} reported)`);
+  }
+  let toastTimer;
+  function toast(msg, warn) {
+    ui.toast.textContent = msg;
+    ui.toast.className = `toast show${warn ? ' warn' : ''}`;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { ui.toast.className = 'toast'; }, warn ? 9000 : 5000);
+  }
+
+  // ---- queue ---------------------------------------------------------------------------------------------------
+  const state = { view: null, chip: 'all', evidence: '', open: { what: true }, queueOpen: false };
+  const CHIPS = [
+    ['all', 'All', () => true],
+    ['attention', 'Needs you', (f) => f.attention === true || !!f.decision],
+    ['unrated', 'Unrated', (f) => entry(f).outcome === 'open'],
+    ...SEVERITIES.map((sv) => [`sev:${sv}`, SEV_LABEL[sv], (f) => f.severity === sv]),
+  ];
+  const chipPred = () => (CHIPS.find((c) => c[0] === state.chip) ?? CHIPS[0])[2];
+  const visible = () => { const p = chipPred(); return ORDER.filter((i) => p(F[i]) && (!state.evidence || F[i].status === state.evidence)); };
+
+  function renderFilters() {
+    const chips = CHIPS.map(([id, label, pred]) => {
+      const n = F.filter(pred).length;
+      return h('button', { type: 'button', class: `chip${id.startsWith('sev:') ? ` sev-${id.slice(4)}` : ''}`, 'aria-pressed': String(state.chip === id), 'data-chip': id, disabled: n === 0 && id !== 'all' && id !== state.chip },
+        label, h('span', { class: 'chip-n' }, String(n)));
+    });
+    const sel = h('select', { class: 'ev-select', 'aria-label': 'Filter by evidence' }, h('option', { value: '' }, 'Any evidence'),
+      Object.keys(EVIDENCE).map((k) => { const n = F.filter((f) => f.status === k).length; return n ? h('option', { value: k, selected: state.evidence === k }, `${EVIDENCE[k][0]} (${n})`) : null; }));
+    sel.addEventListener('change', () => { state.evidence = sel.value; refreshQueue(); });
+    ui.filters.replaceChildren(...chips, sel);
+  }
+  function setFilter(chip, evidence) {
+    state.chip = chip;
+    state.evidence = evidence ?? '';
+    refreshQueue();
+  }
+  function refreshQueue() {
+    renderFilters();
+    const list = visible();
+    const groups = [];
+    for (const sv of [...SEVERITIES, 'other']) {
+      const items = list.filter((i) => (SEVERITIES.includes(F[i].severity) ? F[i].severity : 'other') === sv);
+      if (!items.length) continue;
+      groups.push(h('div', { class: 'q-group' }, h('h2', { class: `q-head sev-${sv}` }, sv === 'other' ? 'Other' : SEV_LABEL[sv], h('span', null, String(items.length))),
+        h('ul', { role: 'list' }, items.map(queueItem))));
+    }
+    if (!F.length) groups.push(h('p', { class: 'q-empty' }, 'This review has no findings.'));
+    else if (!list.length) groups.push(h('p', { class: 'q-empty' }, 'No findings match this filter. ', h('button', { type: 'button', class: 'linkish', onclick: () => setFilter('all') }, 'Show all')));
+    ui.queue.replaceChildren(...groups);
+    ui.queueToggle.replaceChildren(h('span', null, state.view == null ? `Findings (${F.length})` : `Findings · ${KEYS[state.view]} (${position()})`), h('span', { class: 'chev', 'aria-hidden': 'true' }));
+    updateStatus();
+  }
+  function queueItem(i) {
+    const f = F[i];
+    const e = entry(f);
+    return h('li', null, h('a', { class: `qi sev-${cls(f.severity, SEV_LABEL)}`, href: `#${KEYS[i]}`, 'data-i': i, 'data-fk': `q${i}`, 'aria-current': state.view === i ? 'true' : null },
+      h('span', { class: 'qi-top' }, h('span', { class: 'qi-id' }, KEYS[i]),
+        f.attention || f.decision ? h('span', { class: 'qi-attn', title: f.decision ? 'Needs your decision' : 'Needs a human look' }, icon('person'), srOnly(f.decision ? 'Needs your decision' : 'Needs a human look')) : null,
+        e.outcome !== 'open' ? h('span', { class: 'qi-rated' }, icon('check'), OUTCOME_LABEL[e.outcome]) : null),
+      h('span', { class: 'qi-title' }, f.title ?? ''),
+      h('span', { class: 'qi-badges' }, evBadge(f.status, true), verdictBadge(f, true))));
+  }
+  function position() {
+    const list = visible();
+    const at = list.indexOf(state.view);
+    return at >= 0 ? `${at + 1} of ${list.length}` : `${ORDER.indexOf(state.view) + 1} of ${F.length}`;
+  }
+  function neighbours() {
+    let list = visible();
+    if (!list.includes(state.view)) list = ORDER;
+    const at = list.indexOf(state.view);
+    return { prev: at > 0 ? list[at - 1] : null, next: at >= 0 && at < list.length - 1 ? list[at + 1] : null, list };
+  }
+  function step(d, focusQueue) {
+    const list = visible().length ? visible() : ORDER;
+    if (!list.length) return;
+    const at = list.indexOf(state.view);
+    const target = at < 0 ? list[d > 0 ? 0 : list.length - 1] : list[Math.min(list.length - 1, Math.max(0, at + d))];
+    go(target);
+    if (focusQueue) ui.queue.querySelector(`[data-i="${target}"]`)?.focus();
+  }
+  const go = (i) => { if (location.hash !== `#${KEYS[i]}`) location.hash = KEYS[i]; else route(); };
+  function setQueueOpen(open) {
+    state.queueOpen = open;
+    ui.queueToggle.setAttribute('aria-expanded', String(open));
+    document.body.classList.toggle('queue-open', open);
+  }
+
+  // ---- routing -------------------------------------------------------------------------------------------------
+  function route() {
+    const key = decodeURIComponent(location.hash.slice(1));
+    const i = KEYS.indexOf(key);
+    const focusKey = document.activeElement?.dataset?.fk;
+    state.view = i >= 0 ? i : null;
+    ui.main.replaceChildren(i >= 0 ? findingView(i) : overview());
+    refreshQueue();
+    ui.queue.querySelector('[aria-current="true"]')?.scrollIntoView({ block: 'nearest' });
+    if (focusKey) document.querySelector(`[data-fk="${focusKey}"]`)?.focus({ preventScroll: true });
+    if (ui.main.getBoundingClientRect().top < 0) window.scrollTo({ top: window.scrollY + ui.main.getBoundingClientRect().top - topOffset() });
+    document.title = `${i >= 0 ? `${KEYS[i]} · ` : ''}${M.title ?? 'Review'} · Review Lens`;
+  }
+  const topOffset = () => (getComputedStyle(document.querySelector('.topbar')).position === 'sticky' ? document.querySelector('.topbar').offsetHeight : 0);
+
+  // ---- overview ------------------------------------------------------------------------------------------------
+  function overview() {
+    const o = M.outcome ?? {};
+    return h('div', { class: 'overview' },
+      h('header', { class: 'ov-head' },
+        h('p', { class: 'eyebrow' }, 'Code review report', M.demo ? h('span', { class: 'sample' }, 'Sample review') : null),
+        h('h1', null, M.title ?? 'Untitled review'),
+        h('p', { class: 'meta' }, `Review ${short(M.reviewId)} · generated ${fmtDate(M.generatedAt)} · Review Lens ${M.generator?.version ?? ''}`),
+        intentBox()),
+      outcomeBanner(o),
+      o.stale ? h('section', { class: 'banner warn', 'aria-label': 'Stale target' }, icon('warn'),
+        h('div', null, h('p', { class: 'banner-title' }, 'The reviewed code is no longer current'),
+          h('p', null, 'The branch or working tree changed after these revisions were pinned. Findings and evidence describe the pinned revisions below, which may differ from the code you have now.'))) : null,
+      decisionsSection(),
+      attentionSection(),
+      glanceSection(),
+      carriedSection(),
+      rejectedSection(),
+      gapsSection(),
+      scopeSection(),
+      passesSection());
+  }
+  function intentBox() {
+    const t = typeof M.intent === 'string' ? M.intent.trim() : '';
+    if (!t) return null;
+    const long = t.length > 260 || t.split('\n').length > 3;
+    const body = h('div', { class: `intent-text${long ? ' clamp' : ''}`, id: 'intent-text' }, t);
+    const btn = long ? h('button', { type: 'button', class: 'linkish', 'aria-expanded': 'false', 'aria-controls': 'intent-text', onclick: () => {
+      const open = body.classList.toggle('clamp') === false;
+      btn.setAttribute('aria-expanded', String(open));
+      btn.textContent = open ? 'Show less' : 'Show the full intent';
+    } }, 'Show the full intent') : null;
+    // Only offer "show more" when the clamp actually hides text at this width.
+    if (btn) requestAnimationFrame(() => { if (body.scrollHeight <= body.clientHeight + 2) { body.classList.remove('clamp'); btn.hidden = true; } });
+    return h('section', { class: 'intent', 'aria-label': 'Intent' }, h('h2', { class: 'label' }, 'What the change is supposed to do'), body, btn);
+  }
+  function outcomeBanner(o) {
+    const st = cls(o.status, { complete: 1, incomplete: 1, failed: 1 });
+    const tone = { complete: 'neutral', incomplete: 'warn', failed: 'danger' }[st] ?? 'warn';
+    const none = st === 'complete' && !F.length;
+    return h('section', { class: `banner ${tone}`, 'aria-label': 'Review outcome' }, icon(tone === 'neutral' ? 'info' : 'warn'),
+      h('div', null,
+        h('p', { class: 'banner-title' }, o.headline ?? 'Outcome unknown.'),
+        none && !/not proof/i.test(o.headline ?? '') ? h('p', null, 'No findings is not proof of correctness: it only means these reviewers did not report a problem.') : null,
+        st === 'complete' && F.length ? h('p', null, 'All planned passes ran. That does not mean the change is correct: it means the review itself is complete.') : null,
+        arr(o.reasons).length ? h('div', { class: 'banner-list' }, h('h3', null, st === 'failed' ? 'Why it failed' : 'Why it is incomplete'), h('ul', null, arr(o.reasons).map((r) => h('li', null, r)))) : null,
+        arr(o.warnings).length ? h('div', { class: 'banner-list' }, h('h3', null, 'Warnings'), h('ul', null, arr(o.warnings).map((w) => h('li', null, w)))) : null));
+  }
+  function decisionBox(d, f, withLink) {
+    return h('section', { class: 'decision', 'aria-label': 'Needs your decision' },
+      h('p', { class: 'decision-k' }, icon('decision'), withLink ? h('a', { href: `#${KEYS[F.indexOf(f)]}`, class: 'decision-ref' }, `${KEYS[F.indexOf(f)]} · ${sevLabel(f.severity)} · `, f.title ?? '') : 'A human decision is needed'),
+      h(withLink ? 'h3' : 'h2', { class: 'decision-q' }, d.question ?? ''),
+      h('div', { class: 'decision-meta' },
+        d.why ? h('div', null, h('h4', null, 'Why this matters'), h('p', null, d.why)) : null,
+        d.owner ? h('div', null, h('h4', null, 'Who should decide'), h('p', null, d.owner)) : null),
+      arr(d.options).length ? h('div', null, h('h4', null, 'Options'), h('ol', { class: 'options' }, arr(d.options).map((op) =>
+        h('li', null, h('span', { class: 'opt-a' }, op.answer ?? ''), h('span', { class: 'opt-c' }, op.consequence ?? ''))))) : null,
+      withLink ? h('a', { class: 'btn btn-quiet', href: `#${KEYS[F.indexOf(f)]}` }, 'Open the finding →') : null);
+  }
+  function decisionsSection() {
+    const list = ORDER.filter((i) => F[i].decision);
+    if (!list.length) return null;
+    return h('section', { class: 'ov-sec decisions', id: 'ov-decisions' },
+      h('h2', null, 'Needs your decision', h('span', { class: 'count' }, String(list.length))),
+      h('p', { class: 'lede' }, 'The reviewers investigated these and cannot settle them from the code: the answer depends on a product, policy or ownership decision. No code reading needed.'),
+      h('div', { class: 'decision-grid' }, list.map((i) => decisionBox(F[i].decision, F[i], true))));
+  }
+  function attentionWhy(f) {
+    if (f.disposition === 'contested') return 'Verifiers disagree about whether this is real.';
+    if (f.status === 'measured') return 'Behavior was measured, but nobody has said what the correct result is.';
+    if (f.disposition === 'unresolved') return 'The verifier could not decide.';
+    return 'Flagged for a human look.';
+  }
+  function attentionSection() {
+    const list = ORDER.filter((i) => F[i].attention && !F[i].decision);
+    if (!list.length) return null;
+    return h('section', { class: 'ov-sec' }, h('h2', null, 'Also needs a human look', h('span', { class: 'count' }, String(list.length))),
+      h('ul', { class: 'link-list' }, list.map((i) => h('li', null, h('a', { href: `#${KEYS[i]}` }, sevBadge(F[i].severity, true), h('span', { class: 'll-id' }, KEYS[i]), h('span', { class: 'll-title' }, F[i].title ?? '')),
+        h('p', { class: 'muted' }, attentionWhy(F[i]))))));
+  }
+  function tile(n, label, onClick, extraClass) {
+    return h('button', { type: 'button', class: `tile ${extraClass}`, disabled: !n, onclick: onClick, 'aria-label': `${n} ${label}: show in the list` },
+      h('span', { class: 'tile-n' }, String(n)), h('span', { class: 'tile-l' }, label));
+  }
+  function jumpTo(chip, ev) {
+    setFilter(chip, ev);
+    const first = visible()[0];
+    if (first != null) go(first);
+  }
+  function glanceSection() {
+    if (!F.length) return null;
+    const by = (k, v) => F.filter((f) => f[k] === v).length;
+    return h('section', { class: 'ov-sec' }, h('h2', null, 'At a glance'),
+      h('p', { class: 'lede' }, 'Severity (how bad if real), evidence (what was executed) and verification (what an independent reviewer concluded) are separate questions. Select a number to list those findings.'),
+      h('h3', { class: 'label' }, 'Severity'),
+      h('div', { class: 'tiles' }, SEVERITIES.map((sv) => tile(by('severity', sv), SEV_LABEL[sv], () => jumpTo(`sev:${sv}`), `sev-${sv}`))),
+      h('h3', { class: 'label' }, 'Evidence'),
+      h('div', { class: 'tiles small' }, Object.keys(EVIDENCE).map((k) => tile(by('status', k), EVIDENCE[k][0], () => jumpTo('all', k), `ev ev-${k}`))),
+      h('h3', { class: 'label' }, 'Verification'),
+      h('ul', { class: 'inline-stats' }, Object.keys(VERDICT).map((k) => { const n = by('disposition', k); return n ? h('li', null, h('b', null, String(n)), ` ${VERDICT[k].toLowerCase()}`) : null; })));
+  }
+  function carriedSection() {
+    const c = arr(M.carried);
+    if (!c.length) return null;
+    const groups = [
+      ['Fixed: the fix holds', (x) => x.recheck?.status === 'not-reproduced', 'ok'],
+      ['Still present', (x) => ['reproduced', 'observed', 'failing', 'measured'].includes(x.recheck?.status), 'bad'],
+      ['Recheck inconclusive', (x) => x.recheck && !['not-reproduced', 'reproduced', 'observed', 'failing', 'measured'].includes(x.recheck.status), 'unk'],
+      ['Not rechecked', (x) => !x.recheck, 'unk'],
+    ];
+    return h('section', { class: 'ov-sec', id: 'ov-carried' }, h('h2', null, 'Since the previous review', h('span', { class: 'count' }, String(c.length))),
+      h('p', { class: 'lede' }, 'Findings from a review of an earlier revision, re-checked by re-running their probes against this one.'),
+      groups.map(([title, pred, tone]) => {
+        const items = c.filter(pred);
+        return items.length ? h('div', { class: `carried carried-${tone}` }, h('h3', null, title, ` (${items.length})`),
+          h('ul', { class: 'rows' }, items.map((x) => h('li', null,
+            h('div', { class: 'row-main' }, sevBadge(x.severity, true), h('span', { class: 'll-id' }, x.id ?? ''), h('span', null, x.title ?? '')),
+            h('div', { class: 'row-sub' }, mono(loc(x.where)), ` · was ${evLabel(x.previousStatus).toLowerCase()} in review ${short(x.fromReview)}`,
+              x.recheck ? h('span', null, ' · now: ', x.recheck.summary ?? evLabel(x.recheck.status)) : h('span', null, x.probeName ? ' · probe not re-run yet' : ' · no probe to re-run')))))) : null;
+      }));
+  }
+  function rejectedSection() {
+    const r = arr(M.rejected);
+    if (!r.length) return null;
+    return h('section', { class: 'ov-sec', id: 'ov-rejected' }, h('h2', null, 'Candidates that could not be anchored', h('span', { class: 'count' }, String(r.length))),
+      h('p', { class: 'lede' }, 'A reviewer reported these, but their location does not exist at the pinned revision, so they could not be verified. They may still be real: give the severe ones a manual look.'),
+      h('ul', { class: 'rows' }, r.map((x) => h('li', null,
+        h('div', { class: 'row-main' }, sevBadge(x.severity, true), h('span', null, x.title ?? '')),
+        h('div', { class: 'row-sub' }, mono(loc(x)), ` · from ${x.pass ?? '?'}${passById[x.pass] ? ` (${provLabel(passById[x.pass].provider)})` : ''} · `, h('span', null, x.reason ?? ''))))));
+  }
+  function gapsSection() {
+    const g = arr(M.gaps);
+    if (!g.length) return null;
+    return h('section', { class: 'ov-sec', id: 'ov-gaps' }, h('h2', null, 'What the review could not cover'),
+      h('ul', { class: 'bullets' }, g.map((x) => h('li', null, x))));
+  }
+  function shaRow(label, sha, ref) {
+    if (!sha) return null;
+    return [h('dt', null, label), h('dd', null, h('code', { class: 'mono sha', title: sha }, short(sha)), ref ? h('span', { class: 'ref' }, ref) : null,
+      h('button', { type: 'button', class: 'copy', 'aria-label': `Copy full ${label.toLowerCase()} SHA`, onclick: () => copy(sha) }, 'Copy'))];
+  }
+  function copy(value) {
+    const fallback = () => window.prompt('Copy the full SHA:', value);
+    if (navigator.clipboard?.writeText) navigator.clipboard.writeText(value).then(() => toast('Copied the full SHA.'), fallback);
+    else fallback();
+  }
+  function scopeSection() {
+    const t = M.target ?? {};
+    const pl = M.plan;
+    const files = arr(M.changedFiles);
+    const plus = files.reduce((n, c) => n + (c.added ?? 0), 0);
+    const minus = files.reduce((n, c) => n + (c.deleted ?? 0), 0);
+    const req = pl?.requires;
+    return h('section', { class: 'ov-sec', id: 'ov-scope' }, h('h2', null, 'What was reviewed'),
+      h('div', { class: 'two-col' },
+        h('div', { class: 'card' }, h('h3', null, 'Revisions'),
+          h('dl', { class: 'kv' }, h('dt', null, 'Kind'), h('dd', null, TARGET_LABEL[t.kind] ?? String(t.kind ?? '—')),
+            shaRow('Base', t.base, t.baseRef), shaRow('Head', t.head, t.headRef), shaRow('Tree', t.tree),
+            h('dt', null, 'Pinned'), h('dd', null, fmtDate(t.pinnedAt)))),
+        h('div', { class: 'card' }, h('h3', null, 'Risk and coverage'),
+          pl ? [
+            h('dl', { class: 'kv' }, h('dt', null, 'Profile'), h('dd', null, String(pl.profile ?? '—'), pl.tier ? ` · tier ${pl.tier}` : ''),
+              pl.stats ? [h('dt', null, 'Size'), h('dd', null, `${plural(pl.stats.files ?? 0, 'file')}, ${plural(pl.stats.lines ?? 0, 'line')}`)] : null,
+              req ? [h('dt', null, 'Required'), h('dd', null, [`${plural(req.discovery ?? 0, 'discovery pass', 'discovery passes')}`, req.adversarial ? 'adversarial pass' : null, req.followUp ? 'follow-up pass' : null,
+                req.verify && req.verify !== 'none' ? `verification of ${req.verify === 'all' ? 'all findings' : req.verify === 'high' ? 'high and critical findings' : req.verify}` : null].filter(Boolean).join(' · '))] : null),
+            arr(pl.reasons).length ? [h('h4', null, 'Why this profile'), h('ul', { class: 'bullets' }, arr(pl.reasons).map((r) => h('li', null, r)))] : null,
+            arr(pl.perspectives).length ? [h('h4', null, 'Perspectives checked'), h('ul', { class: 'chips-static' }, arr(pl.perspectives).map((p) => h('li', null, catLabel(p))))] : null,
+            arr(pl.areas).length ? [h('h4', null, 'Areas'), h('ul', { class: 'areas' }, arr(pl.areas).map((a) => h('li', null, h('details', null, h('summary', null, h('b', null, a.name ?? ''), ` · ${plural(arr(a.files).length, 'file')}`),
+              h('ul', { class: 'file-list' }, arr(a.files).map((p) => h('li', null, mono(p))))))))] : null,
+          ] : h('p', { class: 'muted' }, 'No review plan was recorded, so the quick-profile minimum applies.'))),
+      files.length ? h('details', { class: 'card files' }, h('summary', null, h('span', null, `${plural(files.length, 'changed file')}`), h('span', { class: 'plus' }, `+${plus}`), h('span', { class: 'minus' }, `−${minus}`)),
+        h('ul', { class: 'file-list' }, files.map((c) => h('li', null, mono(c.path ?? ''),
+          c.added == null && c.deleted == null ? h('span', { class: 'muted' }, 'binary') : [h('span', { class: 'plus' }, `+${c.added ?? 0}`), h('span', { class: 'minus' }, `−${c.deleted ?? 0}`)])))) : null);
+  }
+  function passesSection() {
+    const passes = arr(M.passes);
+    const prov = M.stats?.providers ?? {};
+    return h('section', { class: 'ov-sec', id: 'ov-passes' }, h('h2', null, 'Who reviewed'),
+      Object.keys(prov).length ? h('ul', { class: 'providers' }, Object.entries(prov).map(([name, p]) => h('li', { class: 'card' },
+        h('h3', null, provLabel(name)),
+        h('p', null, `${plural(p.passes ?? 0, 'pass', 'passes')}`, p.failed ? h('span', { class: 'bad' }, ` · ${p.failed} failed`) : null),
+        h('p', null, `${plural(p.findings ?? 0, 'finding')} · `, h('b', null, String(p.unique ?? 0)), ` found only by ${provLabel(name)}`),
+        p.costUsd ? h('p', { class: 'muted' }, fmtCost(p.costUsd)) : null))) : null,
+      passes.length ? h('div', { class: 'table-wrap', tabindex: '0', role: 'region', 'aria-label': 'Review passes' }, h('table', { class: 'passes' },
+        h('thead', null, h('tr', null, ['Pass', 'Reviewer', 'Stage', 'Result', 'Time', 'Cost', 'Returned', 'New', 'Merged', 'Rejected'].map((c) => h('th', { scope: 'col' }, c)))),
+        h('tbody', null, passes.map((p) => h('tr', { class: p.ok ? null : 'failed' },
+          h('td', null, mono(p.id ?? '')),
+          h('td', null, h('b', null, provLabel(p.provider)), p.model ? h('div', { class: 'muted small' }, p.model, p.effort ? ` · ${p.effort}` : '') : null),
+          h('td', null, STAGE_LABEL[p.kind] ?? String(p.kind ?? ''), p.area ? h('div', { class: 'muted small' }, `area ${p.area}`) : null),
+          h('td', null, p.ok ? h('span', { class: 'ok' }, '✓ Completed') : [h('span', { class: 'bad' }, '✗ Failed'), p.error ? h('div', { class: 'small err' }, p.error) : null]),
+          h('td', { class: 'n' }, fmtDuration(p.durationMs)), h('td', { class: 'n' }, fmtCost(p.costUsd)),
+          ['returned', 'accepted', 'merged', 'rejected'].map((k) => h('td', { class: 'n' }, num(p[k]))))))))
+        : h('p', { class: 'muted' }, 'No review passes were recorded.'));
+  }
+
+  // ---- finding view --------------------------------------------------------------------------------------------
+  function findingView(i) {
+    const f = F[i];
+    return h('div', { class: 'finding-view' }, navBar(i),
+      h('div', { class: 'finding-grid' },
+        h('article', { class: 'finding', 'aria-labelledby': 'f-title' },
+          levelOne(f),
+          section('what', 'What happens', `${plural(arr(f.flow).length, 'step')}${f.sequence ? ' · sequence diagram' : ''}`, whatHappens(f)),
+          section('code', 'Code', `${plural(arr(f.code).length, 'excerpt')} · ${loc(f.where)}`, codeSection(f)),
+          section('evidence', 'Evidence', evidenceHint(f), evidenceSection(f)),
+          section('verify', 'Verification and reviewers', verifyHint(f), verifySection(f)),
+          resolution(f)),
+        feedbackPanel(f, i)));
+  }
+  function navBar(i) {
+    const { prev, next } = neighbours();
+    return h('div', { class: 'fnav' },
+      h('button', { type: 'button', class: 'btn', 'data-fk': 'prev', disabled: prev == null, onclick: () => go(prev), 'aria-label': 'Previous finding' }, '← ', h('span', { class: 'long' }, 'Previous')),
+      h('p', { class: 'fnav-pos' }, h('b', null, KEYS[i]), ` · ${position()}`, state.chip !== 'all' || state.evidence ? h('span', { class: 'muted' }, ' (filtered)') : null,
+        h('button', { type: 'button', class: 'linkish jump-rate', onclick: () => { const p = ui.main.querySelector('.feedback'); p.scrollIntoView({ block: 'start' }); p.querySelector('input')?.focus({ preventScroll: true }); } }, 'Rate it ↓')),
+      h('button', { type: 'button', class: 'btn', 'data-fk': 'next', disabled: next == null, onclick: () => go(next), 'aria-label': 'Next finding' }, h('span', { class: 'long' }, 'Next'), ' →'));
+  }
+  function levelOne(f) {
+    const merged = arr(f.mergedFrom);
+    return h('header', { class: 'f-head' },
+      h('p', { class: 'eyebrow' }, `${f.id ?? ''} · ${catLabel(f.category)}`),
+      h('h1', { id: 'f-title', class: 'f-title' }, f.title ?? ''),
+      h('div', { class: 'badges' }, sevBadge(f.severity), evBadge(f.status), verdictBadge(f),
+        f.singleSource ? h('span', { class: 'badge plain', title: 'Only one reviewer reported this. That is informative, not a reason to dismiss it.' }, `Found only by ${provLabel(arr(f.sources)[0])}`) : null,
+        merged.length ? h('span', { class: 'badge plain' }, `Also reported as ${plural(merged.length, 'other candidate')}`) : null),
+      f.impact ? h('p', { class: 'impact' }, f.impact) : null,
+      f.decision ? decisionBox(f.decision, f, false) : null,
+      h('p', { class: `ev-line ev-${cls(f.status, EVIDENCE)}` }, h('span', { class: 'ev-dot', 'aria-hidden': 'true' }), h('b', null, 'Evidence: '), f.evidenceSummary ?? evLabel(f.status)),
+      f.where?.path ? h('p', { class: 'where' }, 'Where: ', mono(loc(f.where)), ` (${sideLabel(f.where.side)})`) : null);
+  }
+  function section(key, title, hint, body) {
+    return h('details', { class: 'sec', 'data-key': key, open: state.open[key] === true },
+      h('summary', null, h('h2', null, title), hint ? h('span', { class: 'hint' }, hint) : null), h('div', { class: 'sec-body' }, body));
+  }
+  function whatHappens(f) {
+    const pre = arr(f.preconditions);
+    return [
+      pre.length ? [h('h3', { class: 'label' }, 'When'), h('ul', { class: 'bullets' }, pre.map((p) => h('li', null, p)))] : null,
+      arr(f.flow).length ? [h('h3', { class: 'label' }, 'Then'), h('ol', { class: 'timeline' }, arr(f.flow).map((x) => h('li', null, h('span', null, x))))] : null,
+      f.sequence && arr(f.sequence.steps).length ? [h('h3', { class: 'label' }, 'Who talks to whom'), sequenceDiagram(f.sequence)] : null,
+      h('div', { class: 'compare' },
+        h('div', { class: 'cmp expected' }, h('h3', null, 'Expected'), h('p', null, f.expected ?? '—')),
+        h('div', { class: 'cmp actual' }, h('h3', null, 'Actual'), h('p', null, f.actual ?? '—'))),
+    ];
+  }
+
+  // A sequence diagram drawn from the model with SVG text nodes; labels wrap to two lines and keep their full text in <title>.
+  function sequenceDiagram(seq) {
+    const steps = arr(seq.steps);
+    const actors = arr(seq.actors).map(String);
+    for (const st of steps) for (const a of [st.from, st.to]) if (!actors.includes(String(a))) actors.push(String(a));
+    // Columns fit typical labels (75th percentile) so phones see more participants; longer labels wrap to three lines.
+    const lens = steps.map((st) => String(st.label ?? '').length + 3).sort((a, b) => a - b);
+    const col = Math.max(140, Math.min(210, Math.round((lens[Math.floor(lens.length * 0.75)] ?? 12) * 4.2)));
+    const CH = 6.6;
+    const pad = 12;
+    const x = (a) => pad + col * actors.indexOf(String(a)) + col / 2;
+    const rows = steps.map((st, n) => {
+      const self = x(st.from) === x(st.to);
+      const label = `${n + 1}. ${st.label ?? ''}`;
+      return { st, label, self, lines: wrap(label, Math.floor((self ? col - 50 : Math.abs(x(st.to) - x(st.from)) - 12) / CH)) };
+    });
+    let y = 56;
+    for (const r of rows) { y += 22 + 14 * r.lines.length; r.y = y; }
+    const W = pad * 2 + col * actors.length;
+    const H = y + 28;
+    const svg = s('svg', { class: 'seq', viewBox: `0 0 ${W} ${H}`, width: W, height: H, role: 'img', 'aria-label': `Sequence diagram with ${plural(actors.length, 'participant')} and ${plural(steps.length, 'step')}` },
+      s('defs', null, s('marker', { id: 'seq-arrow', viewBox: '0 0 10 10', refX: '9', refY: '5', markerWidth: '7', markerHeight: '7', orient: 'auto-start-reverse' }, s('path', { d: 'M0 0L10 5L0 10z', class: 'seq-head' }))));
+    actors.forEach((a) => {
+      const cx = x(a);
+      svg.append(s('line', { x1: cx, y1: 44, x2: cx, y2: H - 8, class: 'seq-life' }),
+        s('rect', { x: cx - col / 2 + 8, y: 8, width: col - 16, height: 34, rx: 7, class: 'seq-actor' }),
+        s('text', { x: cx, y: 30, 'text-anchor': 'middle', class: 'seq-actor-t' }, s('title', null, a), clip(a, Math.floor((col - 28) / 7.2))));
+    });
+    rows.forEach((r, n) => {
+      const x1 = x(r.st.from);
+      const x2 = x(r.st.to);
+      const tx = r.self ? x1 + 42 : (x1 + x2) / 2;
+      const ty = r.y - (r.self ? 10 : 8) - (r.lines.length - 1) * 14;
+      svg.append(r.self
+        ? s('path', { d: `M${x1} ${r.y - 14} h34 v16 h-30`, class: 'seq-msg', 'marker-end': 'url(#seq-arrow)' })
+        : s('line', { x1, y1: r.y, x2: x2 + (x2 > x1 ? -2 : 2), y2: r.y, class: `seq-msg${n === rows.length - 1 ? ' last' : ''}`, 'marker-end': 'url(#seq-arrow)' }),
+      s('text', { x: tx, y: r.self ? ty - 4 : ty, 'text-anchor': r.self ? 'start' : 'middle', class: 'seq-label' }, s('title', null, r.label), r.lines.map((l, k) => s('tspan', { x: tx, dy: k ? 14 : 0 }, l))));
+    });
+    return [h('div', { class: 'seq-wrap', tabindex: '0', role: 'region', 'aria-label': 'Sequence diagram' }, svg,
+      h('ol', { class: 'sr-only' }, steps.map((st) => h('li', null, `${st.from} to ${st.to}: ${st.label ?? ''}`)))),
+    h('p', { class: `seq-hint muted small${W > 640 ? ' wide' : ''}` }, 'Scroll sideways to see every participant. The numbered steps above tell the same story in words.')];
+  }
+  const clip = (t, n) => (t.length > n ? `${t.slice(0, Math.max(1, n - 1))}…` : t);
+  function wrap(t, n) {
+    const words = String(t).split(/\s+/);
+    const lines = [''];
+    for (const w of words) {
+      const cur = lines[lines.length - 1];
+      if (!cur || (cur + ' ' + w).length <= n) lines[lines.length - 1] = cur ? `${cur} ${w}` : w;
+      else lines.push(w);
+    }
+    return lines.length > 3 ? [lines[0], lines[1], clip(lines.slice(2).join(' '), n)] : lines.map((l) => clip(l, n));
+  }
+
+  // ---- code ----------------------------------------------------------------------------------------------------
+  function codeBlock(x, label) {
+    if (x.error || !Array.isArray(x.lines)) return h('p', { class: 'notice warn' }, `Excerpt unavailable for ${loc(x)}: ${x.error ?? 'no lines'}.`);
+    const start = Number.isFinite(x.start) ? x.start : 1;
+    return h('pre', { class: 'code', tabindex: '0', 'aria-label': label },
+      h('code', null, x.lines.map((l, n) => {
+        const no = start + n;
+        const hit = no === x.line;
+        return h('span', { class: `cl${hit ? ' hl' : ''}` }, h('span', { class: 'ln', 'aria-hidden': 'true' }, String(no)), hit ? srOnly('Flagged line: ') : null, h('span', { class: 'lc' }, String(l ?? '') || ' '), '\n');
+      })));
+  }
+  function excerptHead(x) {
+    return h('div', { class: 'x-head' }, h('span', { class: `role role-${cls(x.role, ROLE_LABEL)}` }, ROLE_LABEL[x.role] ?? String(x.role ?? '')),
+      mono(loc(x)), h('span', { class: `side side-${x.side === 'base' ? 'base' : 'head'}` }, x.side === 'base' ? 'Base revision' : 'This change'));
+  }
+  function codeSection(f) {
+    const xs = arr(f.code);
+    if (!xs.length) return h('p', { class: 'muted' }, 'No code excerpts were recorded.');
+    const primary = xs[0];
+    const baseTwin = xs.find((x, n) => n > 0 && x.side === 'base' && x.path === primary.path && primary.side !== 'base' && !x.error);
+    const panels = xs.map((x, n) => {
+      const body = n === 0 && baseTwin && !primary.error
+        ? h('div', { class: 'split' }, h('div', null, excerptHead(x), codeBlock(x, `${loc(x)}, this change`)), h('div', null, excerptHead(baseTwin), codeBlock(baseTwin, `${loc(baseTwin)}, base revision`)))
+        : [excerptHead(x), codeBlock(x, `${loc(x)}, ${sideLabel(x.side)}`)];
+      return h('div', { class: 'tabpanel', role: 'tabpanel', id: `x-panel-${n}`, 'aria-labelledby': `x-tab-${n}`, hidden: n !== 0 }, body,
+        x.note ? h('p', { class: 'x-note' }, x.note) : null, n === 0 && baseTwin?.note ? h('p', { class: 'x-note' }, h('b', null, 'Base revision: '), baseTwin.note) : null);
+    });
+    if (xs.length === 1) return panels[0];
+    const tabs = xs.map((x, n) => h('button', { type: 'button', role: 'tab', id: `x-tab-${n}`, 'aria-controls': `x-panel-${n}`, 'aria-selected': String(n === 0), tabindex: n === 0 ? '0' : '-1', class: `tab${x.side === 'base' ? ' is-base' : ''}${x.error ? ' is-error' : ''}` },
+      h('span', { class: 'tab-role' }, ROLE_LABEL[x.role] ?? String(x.role ?? '')), h('span', { class: 'tab-loc' }, `${String(x.path ?? '').split('/').pop()}:${x.line ?? ''}`),
+      x.side === 'base' ? h('span', { class: 'tab-base' }, 'base') : null));
+    const list = h('div', { class: 'tabs', role: 'tablist', 'aria-label': 'Code excerpts' }, tabs);
+    const pick = (n) => {
+      tabs.forEach((t, k) => { t.setAttribute('aria-selected', String(k === n)); t.tabIndex = k === n ? 0 : -1; panels[k].hidden = k !== n; });
+      tabs[n].focus();
+    };
+    list.addEventListener('click', (e) => { const t = e.target.closest('[role=tab]'); if (t) pick(tabs.indexOf(t)); });
+    list.addEventListener('keydown', (e) => {
+      const at = tabs.indexOf(document.activeElement);
+      const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+      if (d && at >= 0) { e.preventDefault(); pick((at + d + tabs.length) % tabs.length); }
+    });
+    return [list, panels];
+  }
+
+  // ---- evidence ------------------------------------------------------------------------------------------------
+  function evidenceHint(f) {
+    const e = f.evidence;
+    return `${evLabel(f.status)}${e?.adapter ? ` · ${e.adapter}` : ''}${f.evidenceState === 'stale' ? ' · stale receipt ignored' : f.evidenceState === 'invalid' ? ' · invalid receipt' : ''}`;
+  }
+  function runCard(title, rev, o, note) {
+    if (!o) return h('div', { class: 'run run-none' }, h('h4', null, title), h('p', { class: 'muted' }, note));
+    const [glyph, label] = RUN_OUTCOME[o.outcome] ?? ['?', String(o.outcome ?? 'Unknown')];
+    return h('div', { class: `run run-${cls(o.outcome, RUN_OUTCOME)}` },
+      h('h4', null, title, rev ? h('code', { class: 'mono sha', title: rev }, short(rev)) : null),
+      h('p', { class: 'run-outcome' }, h('span', { class: 'glyph', 'aria-hidden': 'true' }, glyph), label),
+      h('dl', { class: 'kv tight' },
+        h('dt', null, 'Expected'), h('dd', null, o.expected ?? h('span', { class: 'muted' }, 'none set')),
+        h('dt', null, 'Actual'), h('dd', null, o.actual ?? h('span', { class: 'muted' }, 'no result')),
+        o.detail ? [h('dt', null, 'Detail'), h('dd', null, o.detail)] : null,
+        o.exitCode != null ? [h('dt', null, 'Exit code'), h('dd', null, String(o.exitCode))] : null),
+      o.outcome === 'error' ? h('div', { class: 'run-err' }, h('p', null, h('b', null, ERROR_REASON[o.reason] ?? String(o.reason ?? 'Error')), '. This run is not evidence either way.'),
+        o.stderrTail ? h('pre', { class: 'stderr', tabindex: '0', 'aria-label': 'Error output' }, o.stderrTail) : null) : null,
+      arr(o.controls).length ? h('div', { class: 'controls' }, h('h5', null, 'Controls (should behave the same on every revision)'),
+        h('ul', null, arr(o.controls).map((c) => h('li', { class: c.outcome === 'pass' ? 'c-pass' : 'c-fail' },
+          h('span', { class: 'glyph', 'aria-hidden': 'true' }, c.outcome === 'pass' ? '✓' : '✗'), srOnly(c.outcome === 'pass' ? 'Passed: ' : 'Failed: '),
+          h('span', null, c.name ?? ''), h('span', { class: 'muted' }, ` — expected ${c.expected ?? '—'}, got ${c.actual ?? '—'}`))))) : null);
+  }
+  function evidenceSection(f) {
+    const e = f.evidence;
+    const st = f.status;
+    const out = [h('p', { class: 'explain' }, h('b', null, `${evLabel(st)}. `), EVIDENCE[st]?.[1] ?? '')];
+    if (f.evidenceState === 'stale') out.push(h('p', { class: 'notice warn' }, icon('warn'), 'A receipt exists but it is stale: it was captured for a different revision or an earlier version of this finding, so it is ignored. It is shown below for reference only.'));
+    if (f.evidenceState === 'invalid') out.push(h('p', { class: 'notice warn' }, icon('warn'), 'The evidence file could not be validated and is ignored.', f.evidenceError ? ` (${f.evidenceError})` : ''));
+    if (!e || f.evidenceState !== 'current') {
+      out.push(h('div', { class: 'hypothesis' }, h('h3', null, 'Proposed reproduction'), h('p', { class: 'muted' }, 'A hypothesis: this test has not been run.'), h('p', null, f.test ?? 'No test was proposed.')));
+    }
+    if (e) {
+      out.push(h('div', { class: `runs${f.evidenceState !== 'current' ? ' is-stale' : ''}` },
+        runCard('Base revision', e.base, e.baseline, st === 'failing' ? 'Not run: the behavior is new, so there is no baseline to compare with.' : 'Not run.'),
+        runCard('This change', e.head, e.candidate, 'Not run.'),
+        e.fixedRun ? runCard('Fixed revision', e.fixed, e.fixedRun) : null));
+      out.push(h('dl', { class: 'kv meta-grid' },
+        h('dt', null, 'Probe'), h('dd', null, e.probeName ?? '—'),
+        h('dt', null, 'Runtime'), h('dd', null, `${e.runtime ?? '—'}${e.adapter ? ` (adapter ${e.adapter})` : ''}`),
+        h('dt', null, 'Captured'), h('dd', null, fmtDate(e.capturedAt)),
+        h('dt', null, 'Probe SHA-256'), h('dd', null, h('code', { class: 'mono hash' }, e.probeSha256 ?? '—'))));
+    }
+    if (typeof f.probe === 'string' && f.probe) {
+      out.push(h('details', { class: 'probe' }, h('summary', null, `Probe source${e?.probeName ? ` (${e.probeName})` : ''}`),
+        h('pre', { class: 'code probe-src', tabindex: '0', 'aria-label': 'Probe source' }, h('code', null, f.probe))));
+    }
+    return out;
+  }
+
+  // ---- verification --------------------------------------------------------------------------------------------
+  function verifyHint(f) {
+    const v = arr(f.verdicts);
+    return v.length ? `${plural(v.length, 'verdict')} · ${(VERDICT[f.disposition] ?? f.disposition ?? '').toLowerCase()}` : 'not verified';
+  }
+  function verifySection(f) {
+    const v = arr(f.verdicts);
+    const merged = arr(f.mergedFrom);
+    return [
+      f.disposition === 'contested' ? h('p', { class: 'notice contested' }, icon('warn'), h('span', null, h('b', null, 'Verifiers disagree. '), 'Read each reason below; deciding between them is a judgment call for you.')) : null,
+      v.length ? h('ul', { class: 'verdicts' }, v.map((x) => h('li', { class: `verdict vd-${cls(x.verdict, VERDICT)}` },
+        h('div', { class: 'verdict-head' }, h('b', null, provLabel(x.by)), x.pass ? h('span', { class: 'muted' }, ` (${x.pass})`) : null,
+          h('span', { class: `badge vd vd-${cls(x.verdict, VERDICT)}` }, VERDICT[x.verdict] ?? String(x.verdict ?? '')),
+          x.confidence ? h('span', { class: 'muted' }, `${x.confidence} confidence`) : null),
+        h('p', null, x.reason ?? ''),
+        arr(x.evidence).length ? h('ul', { class: 'ev-locs' }, arr(x.evidence).map((l) => h('li', null, mono(loc(l)), ` (${sideLabel(l.side)})`, l.note ? h('span', { class: 'muted' }, ` — ${l.note}`) : null))) : null,
+        x.suggestedSeverity ? h('p', { class: 'muted' }, `Suggests severity: ${sevLabel(x.suggestedSeverity)}`) : null)))
+        : h('p', { class: 'muted' }, 'No independent verifier has checked this finding yet.'),
+      f.staleVerdicts ? h('p', { class: 'notice' }, icon('info'), `${plural(f.staleVerdicts, 'earlier verdict')} judged a different version of this finding and ${f.staleVerdicts === 1 ? 'is' : 'are'} not counted.`) : null,
+      h('h3', { class: 'label' }, 'Who found it'),
+      h('dl', { class: 'kv' },
+        h('dt', null, 'Reviewers'), h('dd', null, arr(f.sources).map(provLabel).join(', ') || '—'),
+        h('dt', null, 'Stages'), h('dd', null, arr(f.stages).map((x) => STAGE_LABEL[x] ?? x).join(', ') || '—'),
+        h('dt', null, 'Passes'), h('dd', null, arr(f.foundIn).map((id) => { const p = passById[id]; return p ? `${id} (${provLabel(p.provider)}${p.model ? ` ${p.model}` : ''}, ${STAGE_LABEL[p.kind] ?? p.kind})` : String(id); }).join(' · ') || '—'),
+        f.confidence ? [h('dt', null, 'Reviewer confidence'), h('dd', null, String(f.confidence))] : null),
+      f.singleSource ? h('p', { class: 'muted' }, 'Found by only one reviewer. That is informative, not a reason to dismiss it: different reviewers notice different things.') : null,
+      merged.length ? [h('h3', { class: 'label' }, 'Also reported as'), h('ul', { class: 'rows' }, merged.map((m) => h('li', null,
+        h('div', { class: 'row-main' }, h('span', { class: 'll-id' }, m.id ?? ''), h('span', null, m.title ?? '')),
+        h('div', { class: 'row-sub' }, `by ${arr(m.sources).map(provLabel).join(', ') || '?'} · `, mono(loc(m.where))))))] : null,
+    ];
+  }
+  function resolution(f) {
+    const gaps = arr(M.gaps).length;
+    return h('section', { class: 'resolution', 'aria-label': 'Resolution' },
+      h('div', { class: 'res-box fix' }, h('h2', null, 'Suggested resolution'), h('p', null, f.fix ?? 'No fix was suggested.')),
+      h('div', { class: 'res-box unsure' }, h('h2', null, 'What remains uncertain'), h('p', null, f.uncertainty ?? 'Nothing specific was noted for this finding.'),
+        gaps ? h('p', { class: 'muted' }, `The review as a whole also has ${plural(gaps, 'coverage gap')}. `, h('button', { type: 'button', class: 'linkish', onclick: () => showOverviewSection('ov-gaps') }, 'See what was not covered')) : null));
+  }
+  function showOverviewSection(id) {
+    location.hash = 'overview';
+    requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ block: 'start' }));
+  }
+
+  // ---- feedback panel ------------------------------------------------------------------------------------------
+  function feedbackPanel(f, i) {
+    const e = entry(f);
+    const others = ORDER.filter((k) => k !== i);
+    const dup = h('select', { 'aria-label': 'Duplicate of which finding' }, h('option', { value: '' }, 'Choose the finding…'),
+      others.map((k) => h('option', { value: F[k].id, selected: e.duplicateOf === F[k].id }, `${KEYS[k]} · ${clip(String(F[k].title ?? ''), 70)}`)));
+    const sev = h('select', { 'aria-label': 'Correct severity' }, h('option', { value: '' }, 'Choose…'),
+      SEVERITIES.map((sv) => h('option', { value: sv, selected: e.correctedSeverity === sv, disabled: sv === f.severity }, SEV_LABEL[sv] + (sv === f.severity ? ' (current)' : ''))));
+    const dupBox = h('label', { class: 'picker', hidden: e.outcome !== 'duplicate' }, h('span', null, 'Duplicate of'), dup);
+    const sevBox = h('label', { class: 'picker', hidden: e.outcome !== 'incorrect-severity' }, h('span', null, 'Correct severity'), sev);
+    const note = h('textarea', { rows: '4', maxlength: '2000', placeholder: 'Why? What did you check? (optional)', id: 'fb-note' });
+    note.value = e.note;
+    const counter = h('span', { class: 'counter', 'aria-live': 'off' }, `${e.note.length} / 2000`);
+    const clear = h('button', { type: 'button', class: 'linkish', hidden: e.outcome === 'open' }, 'Clear rating');
+    const groups = OUTCOME_GROUPS.map(([title, opts]) => h('fieldset', { class: 'fb-group' }, h('legend', null, title),
+      opts.map(([value, label]) => h('label', { class: 'opt' }, h('input', { type: 'radio', name: 'fb-outcome', value, checked: e.outcome === value }), h('span', null, label)))));
+    const panel = h('aside', { class: 'feedback', 'aria-label': 'Your assessment' },
+      h('h2', null, 'Your assessment'),
+      h('p', { class: 'muted small' }, `What is ${KEYS[i]}, in your judgment? Saved in this browser only, until you export.`),
+      groups, dupBox, sevBox,
+      h('label', { class: 'note', for: 'fb-note' }, 'Note'), note, h('div', { class: 'note-foot' }, counter, clear));
+    panel.addEventListener('change', (ev) => {
+      const t = ev.target;
+      if (t.name === 'fb-outcome') {
+        change(f, { outcome: t.value });
+        dupBox.hidden = t.value !== 'duplicate';
+        sevBox.hidden = t.value !== 'incorrect-severity';
+        clear.hidden = false;
+      } else if (t === dup) change(f, { duplicateOf: dup.value || null });
+      else if (t === sev) change(f, { correctedSeverity: sev.value || null });
+    });
+    note.addEventListener('input', () => { counter.textContent = `${note.value.length} / 2000`; change(f, { note: note.value.slice(0, 2000) }); });
+    clear.addEventListener('click', () => {
+      change(f, { outcome: 'open', duplicateOf: null, correctedSeverity: null });
+      for (const r of panel.querySelectorAll('input[type=radio]')) r.checked = false;
+      dupBox.hidden = sevBox.hidden = clear.hidden = true;
+    });
+    return panel;
+  }
+
+  // ---- missed-defect dialog ------------------------------------------------------------------------------------
+  function missDialog() {
+    const cat = h('select', { id: 'miss-cat' }, CATEGORIES.map((c) => h('option', { value: c }, catLabel(c))));
+    const sev = h('select', { id: 'miss-sev' }, h('option', { value: '' }, 'Choose…'), SEVERITIES.map((sv) => h('option', { value: sv }, SEV_LABEL[sv])));
+    const where = h('input', { id: 'miss-loc', type: 'text', maxlength: '300', placeholder: 'e.g. src/payments/retry.mjs:30 (optional)' });
+    const note = h('textarea', { id: 'miss-note', rows: '3', maxlength: '2000', placeholder: 'What should the review have found?' });
+    const err = h('p', { class: 'form-err', role: 'alert' });
+    ui.missList = h('div', { class: 'miss-list' });
+    const addBtn = h('button', { type: 'button', class: 'btn btn-primary' }, 'Add missed defect');
+    const close = h('button', { type: 'button', class: 'btn' }, 'Done');
+    ui.dialog = h('dialog', { class: 'dlg', 'aria-labelledby': 'miss-h' },
+      h('h2', { id: 'miss-h' }, 'Report a missed defect'),
+      h('p', { class: 'muted' }, 'Something the review should have found but did not. It is included in your feedback export.'),
+      h('div', { class: 'form' },
+        h('label', { for: 'miss-cat' }, 'Category'), cat,
+        h('label', { for: 'miss-sev' }, 'Severity'), sev,
+        h('label', { for: 'miss-loc' }, 'Location'), where,
+        h('label', { for: 'miss-note' }, 'What was missed'), note),
+      err, h('div', { class: 'dlg-actions' }, close, addBtn), ui.missList);
+    addBtn.addEventListener('click', () => {
+      if (!sev.value) { err.textContent = 'Choose a severity.'; sev.focus(); return; }
+      err.textContent = '';
+      fb.misses.push(cleanMiss({ category: cat.value, severity: sev.value, location: where.value.trim(), note: note.value.trim() }));
+      fb.dirty = true;
+      persist();
+      where.value = note.value = sev.value = '';
+      renderMissList();
+      toast('Missed defect added.');
+    });
+    close.addEventListener('click', () => ui.dialog.close());
+    ui.missList.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-remove]');
+      if (!b) return;
+      fb.misses.splice(Number(b.dataset.remove), 1);
+      fb.dirty = true;
+      persist();
+      renderMissList();
+    });
+    return ui.dialog;
+  }
+  function renderMissList() {
+    if (!ui.missList) return;
+    ui.missList.replaceChildren(h('h3', null, `Reported so far (${fb.misses.length})`),
+      fb.misses.length ? h('ul', { class: 'rows' }, fb.misses.map((m, n) => h('li', null,
+        h('div', { class: 'row-main' }, sevBadge(m.severity, true), h('span', null, catLabel(m.category)),
+          h('button', { type: 'button', class: 'linkish danger', 'data-remove': n, 'aria-label': `Remove missed defect ${n + 1}` }, 'Remove')),
+        m.location || m.note ? h('div', { class: 'row-sub' }, m.location ? mono(m.location) : null, m.location && m.note ? ' · ' : null, m.note) : null)))
+        : h('p', { class: 'muted' }, 'None yet.'));
+    updateStatus();
+  }
+  function openMissDialog() {
+    renderMissList();
+    ui.dialog.showModal();
+  }
+
+  // ---- keyboard, unload, start ---------------------------------------------------------------------------------
+  document.addEventListener('keydown', (e) => {
+    if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || ui.dialog.open) return;
+    const t = e.target;
+    if (t.closest?.('textarea, select, input:not([type=radio]):not([type=checkbox]), [contenteditable]')) return;
+    if (e.key === 'j' || e.key === 'k') step(e.key === 'j' ? 1 : -1, !!t.closest?.('.queue'));
+    else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && t.closest?.('.queue')) { e.preventDefault(); step(e.key === 'ArrowDown' ? 1 : -1, true); }
+  });
+  window.addEventListener('beforeunload', (e) => { if (fb.dirty && hasFeedback()) { e.preventDefault(); e.returnValue = ''; } });
+  window.addEventListener('hashchange', route);
+
+  restore();
+  shell();
+  ui.queue.addEventListener('click', (e) => { if (e.target.closest('.qi') && state.queueOpen) setQueueOpen(false); });
+  ui.filters.addEventListener('click', (e) => { const c = e.target.closest('[data-chip]'); if (c) setFilter(c.dataset.chip, state.evidence); });
+  ui.main.addEventListener('toggle', (e) => { const k = e.target.dataset?.key; if (k) state.open[k] = e.target.open; }, true);
+  route();
+})();
+</script>
+</body></html>

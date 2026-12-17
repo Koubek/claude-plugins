@@ -38,6 +38,13 @@ file of code or changes more than about 200 lines of code.
 
 A skill named here that this Claude Code lacks: a fresh-context subagent with the same brief and effort instead.
 
+High, with the review-lens plugin installed (`review-lens` on PATH): Review Lens takes the fresh subagent's place
+(`code-review high` and `security-review` stay as above). Follow its skill on the staged topic: `review-lens init
+--staged --out "$(git rev-parse --git-path review-lens)/<tree>" --intent-file <intent> --title <topic>`, then `plan
+--tier high`, `scan`, `verify`, and probes for the findings that survive. Use only Claude unless the user asks for
+another model. Its `target.tree` must equal `git write-tree`, and an `incomplete` or `failed` outcome is not a finished
+review: run the missing stage or say why it could not run.
+
 Give every reviewer REVIEW.md and the topic's intent in a sentence, not your own conclusions. When other uncommitted
 changes exist, name the topic's files as the target.
 
@@ -56,6 +63,7 @@ rounds; after the third, stop and ask the user to reconsider the approach.
 
 Write `.tmp/review/<tree>.md`, where `<tree>` is `git write-tree` of the final staged state: the tier and why, the
 checks and their results, the findings with their outcomes, and what the checks would not catch (a few lines for Low).
+With Review Lens, add its report path, outcome line and evidence statuses; Review Lens never writes this record.
 When the folder is new, also write `.tmp/review/.gitignore` with the single line `*`, so records never get committed. A
 commit of notes under `docs/` only (`docs/**/*.md`) needs no record. Anything staged later needs another look and a
 new record.

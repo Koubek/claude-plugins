@@ -1,0 +1,22 @@
+[
+  {"query": "review the payments-retry branch against origin/main with Review Lens and give me the HTML report", "should_trigger": true},
+  {"query": "I want a cross-model review of PR 482: have both Codex and Claude look at it independently and verify what they find", "should_trigger": true},
+  {"query": "deep review of my staged changes before I commit, and actually reproduce any bug you find on the old and new code", "should_trigger": true},
+  {"query": "get a second opinion on commit 9f3e2a1 from Codex, it touches the ledger transaction code", "should_trigger": true},
+  {"query": "we fixed the issues from yesterday's review in ~/reviews/pr-90, re-review the branch and check the old findings are really fixed", "should_trigger": true},
+  {"query": "can you prove that the refund change regresses multi-unit returns? run something against both revisions, don't just tell me", "should_trigger": true},
+  {"query": "here are three review-feedback-*.json exports from the team, what should we change about how the reviews are run?", "should_trigger": true},
+  {"query": "review my uncommitted work-in-progress with independent reviewers; it changes the idempotency keys of the message consumer", "should_trigger": true},
+  {"query": "run the review-lens demo so I can see what the report looks like", "should_trigger": true},
+  {"query": "evaluate how well our AI reviewer finds seeded bugs compared with Codex on the benchmark cases", "should_trigger": true},
+  {"query": "fix the failing test in tests/orders.test.mjs, the expected total is off by one cent", "should_trigger": false},
+  {"query": "write unit tests for src/pricing.mjs covering the volume discount threshold", "should_trigger": false},
+  {"query": "explain what this diff does in plain English, I'm not asking for a review", "should_trigger": false},
+  {"query": "set up REVIEW.md for this repository so Claude reviews before committing", "should_trigger": false},
+  {"query": "commit the staged changes with a good message", "should_trigger": false},
+  {"query": "rename the variable qty to quantity everywhere in src/", "should_trigger": false},
+  {"query": "what does git merge-base do and when should I use it?", "should_trigger": false},
+  {"query": "rebase my branch on main and resolve the conflicts in package.json", "should_trigger": false},
+  {"query": "draft the PR description for this branch", "should_trigger": false},
+  {"query": "add a GitHub Actions workflow that runs node --test on every push", "should_trigger": false}
+]
